@@ -32,6 +32,8 @@
      - 使能 CDC-ECM 设备类驱动
    * - ``USB_CLASS_UACD_DRIVER_EN``
      - 使能 UAC 设备类驱动
+   * - ``USB_CLASS_MSCD_DRIVER_EN``
+     - 使能 MSC 设备类驱动
    * - ``USB_CLASS_HUBH_DRIVER_EN``
      - 使能 HUB 主机类驱动
    * - ``USB_CLASS_HIDH_DRIVER_EN``
@@ -46,6 +48,8 @@
      - 使能 CDC-ECM 主机类驱动
    * - ``USB_CLASS_UACH_DRIVER_EN``
      - 使能 UAC 主机类驱动
+   * - ``USB_CLASS_MSCH_DRIVER_EN``
+     - 使能 MSC 主机类驱动
 
 日志
 --------------------
@@ -188,3 +192,18 @@ UAC 主机类参数
    * - ``UACH_MAX_STREAM_ALT_SETTING_COUNT``
      - 2
      - 单个音频流接口可保存的可用备用设置数量上限
+
+MSC 主机类参数
+--------------------
+
+.. list-table::
+
+   * - 宏
+     - 默认值
+     - 说明
+   * - ``MSCH_HANDLE_POOL_SIZE``
+     - 1
+     - MSC 主机句柄数量上限
+   * - ``MSCH_LUN_MAX_COUNT``
+     - 4
+     - 单个 MSC 实例可管理的逻辑单元数量上限

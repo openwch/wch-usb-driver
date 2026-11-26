@@ -1093,6 +1093,116 @@ UAC 设备类驱动实现 USB 音频类（Audio Class）1.0 的控制请求处�
 
    发送完成后驱动调用 ``write_comp_cb`` 通知应用。回调在 USB 中断上下文中执行。
 
+MSC类驱动
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+MSC 设备类驱动实现 USB 大容量存储类（Mass Storage Class）的 Bulk-Only 传输，处理 SCSI 命令并通过回调访问应用提供的存储介质。应用需填写 ``mscd_handle_t`` 后调用 ``mscd_drv_open()``，通常在 ``USBD_EVENT_ENUM_COMPLETED`` 回调中完成初始化。
+
+驱动仅支持子类 ``MSC_SUBCLASS_SCSI``、协议 ``MSC_PROTOCOL_BULK_ONLY`` 和批量端点，处理 ``GET_MAX_LUN`` 与 ``BULK_ONLY_RESET`` 类请求。支持 ``TEST UNIT READY``、``REQUEST SENSE``、``INQUIRY``、``START STOP UNIT``、``READ CAPACITY(10)``、``READ(10)`` 和 ``WRITE(10)`` 命令，其他命令以 ``ILLEGAL REQUEST`` 结束；读写按单扇区流式进行：驱动在发送每个扇区前调用 ``read_sector``，在接收每个扇区后调用 ``write_sector``，数据经 ``sector_buf`` 中转。
+
+.. c:struct:: mscd_handle_t
+
+   MSC 设备类驱动句柄。各成员由应用在调用 ``mscd_drv_open()`` 前填写。
+
+   .. list-table::
+
+      * - 成员
+        - 类型
+        - 必选
+        - 说明
+      * - ``usbd_handle``
+        - ``usbd_handle_t *``
+        - 是
+        - 关联的设备核心驱动句柄。
+      * - ``itf_num``
+        - ``uint8_t``
+        - 是
+        - MSC 接口号。
+      * - ``subclass``
+        - ``uint8_t``
+        - 是
+        - 接口子类，必须为 ``MSC_SUBCLASS_SCSI``。
+      * - ``protocol``
+        - ``uint8_t``
+        - 是
+        - 接口协议，必须为 ``MSC_PROTOCOL_BULK_ONLY``。
+      * - ``device_type``
+        - ``scsi_device_type_t``
+        - 是
+        - ``INQUIRY`` 响应中的外设类型，通常为 ``SCSI_DEVICE_TYPE_DIRECT_ACCESS``。
+      * - ``max_lun``
+        - ``uint8_t``
+        - 是
+        - 支持的最大逻辑单元号，``0`` 表示仅逻辑单元 0；不能大于 7。``GET_MAX_LUN`` 请求返回该值。
+      * - ``vendor_id``
+        - ``char[8]``
+        - 否
+        - ``INQUIRY`` 响应中的厂商识别字符串，驱动按原样复制 8 字节，不要求以 ``'\0'`` 结尾。
+      * - ``product_id``
+        - ``char[16]``
+        - 否
+        - ``INQUIRY`` 响应中的产品识别字符串，驱动按原样复制 16 字节，不要求以 ``'\0'`` 结尾。
+      * - ``sector_buf``
+        - ``void *``
+        - 是
+        - 单扇区数据缓冲区，长度至少为 ``sector_size``；``read_sector`` / ``write_sector`` 通过该缓冲区读写扇区数据。
+      * - ``sector_size``
+        - ``uint32_t``
+        - 是
+        - 扇区大小，单位字节。
+      * - ``sector_count``
+        - ``uint32_t``
+        - 是
+        - 扇区数量。
+      * - ``in_ep``
+        - ``const usb_desc_endpoint_t *``
+        - 是
+        - 批量 IN 端点描述符，驱动会打开该端点用于发送数据。
+      * - ``out_ep``
+        - ``const usb_desc_endpoint_t *``
+        - 是
+        - 批量 OUT 端点描述符，驱动会打开该端点用于接收数据。
+      * - ``bulk_only_reset_cb``
+        - ``void (*)(struct mscd_handle *)``
+        - 否
+        - ``BULK_ONLY_RESET`` 请求处理回调。驱动在复位传输状态、清除 sense 数据后调用该回调，随后重新开始接收 CBW。
+      * - ``read_sector``
+        - ``bool (*)(struct mscd_handle *, uint8_t, uint32_t)``
+        - 否
+        - ``READ(10)`` 发送每个扇区前调用，参数为逻辑单元号和当前扇区地址。回调需将扇区数据写入 ``sector_buf`` 并返回 ``true``；返回 ``false`` 时命令以 ``MEDIUM ERROR`` 结束。未设置时 ``READ(10)`` 以 ``HARDWARE ERROR`` 失败。
+      * - ``write_sector``
+        - ``bool (*)(struct mscd_handle *, uint8_t, uint32_t)``
+        - 否
+        - ``WRITE(10)`` 接收每个扇区后调用，参数含义同上。回调需处理 ``sector_buf`` 中的数据并返回 ``true``；返回 ``false`` 时命令以 ``MEDIUM ERROR`` 结束。未设置时 ``WRITE(10)`` 以 ``DATA PROTECT`` / ``WRITE PROTECTED`` 失败。
+      * - ``bulk_only_stage`` 等
+        - —
+        - —
+        - ``bulk_only_stage``、``sector_offset``、``sector_length``、``sector_start``、``actual_xfer_len``、``cbw``、``csw``、``temp_data`` 和 ``sense`` 为 Bulk-Only 传输的运行时上下文，驱动内部使用，应用无需初始化。
+
+.. c:function:: bool mscd_drv_open(mscd_handle_t *msc)
+
+   打开 MSC 设备类驱动。驱动注册接口控制请求回调，打开 IN / OUT 批量端点，并开始等待主机发送 CBW。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``msc``
+        - ``mscd_handle_t *``
+        - MSC 类驱动句柄。``usbd_handle``、``in_ep``、``out_ep``、``sector_buf``、``sector_size`` 和 ``sector_count`` 必须有效，``subclass`` 必须为 ``MSC_SUBCLASS_SCSI``，``protocol`` 必须为 ``MSC_PROTOCOL_BULK_ONLY``，``max_lun`` 不能大于 7。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 打开成功。
+      * - ``false``
+        - 参数非法，或端点打开、回调注册失败。失败时驱动会关闭已打开的端点并注销接口控制请求回调。
+
+   端点传输完成回调、类请求回调和 ``read_sector`` / ``write_sector`` 均在 USB 中断上下文中执行，回调内应避免耗时操作。
+
 主机
 ----------------------------
 
@@ -1111,7 +1221,7 @@ UAC 设备类驱动实现 USB 音频类（Audio Class）1.0 的控制请求处�
 
 .. c:function:: bool usbh_drv_open(usbh_handle_t *h)
 
-   打开 USB 主机驱动，使能主机端口。一般调用顺序为：先 ``usbh_drv_open()``，再打开所需的类驱动（``hubh_drv_open()``、``hidh_drv_open()``、``cdch_acm_drv_open()``）。
+   打开 USB 主机驱动，使能主机端口。一般调用顺序为：先 ``usbh_drv_open()``，再打开所需的类驱动（``hubh_drv_open()``、``hidh_drv_open()``、``cdch_acm_drv_open()``、``msch_drv_open()``）。
 
    .. list-table::
 
@@ -2691,3 +2801,355 @@ UAC 主机类驱动实现 USB 音频类设备的主机端，完成音频控制�
         - 参数非法、流未打开（备用设置为 0）、流方向不是播放、同一流有控制请求在处理或端点忙。
 
    应用可在 ``cb`` 中再次调用本接口实现连续播放。
+
+MSC类驱动
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+MSC 主机类驱动实现 USB 大容量存储设备的主机端，按 Bulk-Only 传输执行 SCSI 命令，识别逻辑单元并提供扇区读写。典型使用流程如下：
+
+1. 调用 ``msch_drv_open()`` 注册类驱动；
+2. 在主循环中调用 ``msch_drv_task()`` 和 ``usbh_drv_task()``；
+3. 通过 ``msch_get_count()`` / ``msch_get_handle()`` 获取已枚举的 MSC 实例，通过 ``msch_get_lun_count()`` 获取逻辑单元数量；
+4. 使用 ``msch_lun_is_ready()`` 判断逻辑单元是否就绪，并通过 ``msch_get_sector_size()`` / ``msch_get_sector_count()`` 获取容量信息；
+5. 调用 ``msch_read()`` / ``msch_write()`` 按扇区异步读写。
+
+驱动按接口类 ``USB_CLASS_MSC``、子类 ``MSC_SUBCLASS_SCSI`` 和协议 ``MSC_PROTOCOL_BULK_ONLY`` 匹配设备，仅支持全速和高速设备，要求备用设置 0 的接口包含一个批量 IN 端点和一个批量 OUT 端点。绑定后驱动发送 ``GET_MAX_LUN`` 获取逻辑单元数量（上限受 ``MSCH_LUN_MAX_COUNT`` 限制，默认 4），请求失败时解除绑定；随后在任务中依次对每个逻辑单元执行 ``INQUIRY``、``TEST UNIT READY`` 和 ``READ CAPACITY(10)``，仅接受直接访问、CD/DVD、光存储和简化直接访问类型。逻辑单元在三条命令全部成功后才算就绪；``TEST UNIT READY`` 报告未就绪时，驱动通过 ``REQUEST SENSE`` 判断原因：介质不存在则跳过该逻辑单元，否则最多重试 50 次，其中 ``NOT READY`` 每隔 100 ms 重试，``UNIT ATTENTION`` 立即重试。
+
+已就绪的逻辑单元在任务中约每秒重新执行一次 ``TEST UNIT READY``；介质变化导致该命令失败时，逻辑单元重新变为未就绪状态，并由驱动重新检查其就绪状态。
+
+.. note::
+
+   读写请求为异步操作：``msch_read()`` / ``msch_write()`` 仅提交请求，由 ``msch_drv_task()`` 执行，完成时在主机任务上下文中调用回调。同一实例同一时间只能处理一个读写请求；实例正在识别逻辑单元、执行周期就绪检查或处理其他传输时，再次提交会返回 ``false``。
+
+.. c:type:: msch_xfer_cb
+
+   读写完成回调函数类型。回调由 ``msch_drv_task()`` 在主机任务上下文中调用。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``msc``
+        - ``msch_handle_t *``
+        - MSC 实例句柄。
+      * - ``lun``
+        - ``uint8_t``
+        - 逻辑单元号。
+      * - ``rst``
+        - ``bool``
+        - 为 ``true`` 表示传输成功。
+      * - ``buf``
+        - ``void *``
+        - 传给 ``msch_read()`` / ``msch_write()`` 的数据缓冲区。
+      * - ``count``
+        - ``uint32_t``
+        - 请求读写的扇区数量。
+
+.. c:function:: void msch_drv_task(void)
+
+   MSC 类驱动任务处理函数，处理逻辑单元识别、周期就绪检查和读写传输。应用需在主循环中周期性调用。该函数无参数、无返回值。
+
+.. c:function:: bool msch_drv_open(usbh_handle_t *h)
+
+   向主机注册 MSC 类驱动。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``h``
+        - ``usbh_handle_t *``
+        - 主机驱动句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注册成功。
+      * - ``false``
+        - 注册失败。
+
+.. c:function:: bool msch_drv_close(usbh_handle_t *h)
+
+   注销 MSC 类驱动。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``h``
+        - ``usbh_handle_t *``
+        - 主机驱动句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注销成功。
+      * - ``false``
+        - 注销失败。
+
+.. c:function:: size_t msch_get_count(void)
+
+   获取已完成枚举的 MSC 实例数量。实例在 ``GET_MAX_LUN`` 请求成功并打开端点后计入，逻辑单元的就绪状态需通过 ``msch_lun_is_ready()`` 查询。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 实例数量
+        - 已完成枚举的 MSC 实例数量。
+      * - ``0``
+        - 未连接设备。
+
+.. c:function:: msch_handle_t *msch_get_handle(size_t index)
+
+   按索引获取 MSC 实例句柄。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``index``
+        - ``size_t``
+        - 实例索引，从 0 开始。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 实例句柄
+        - 索引有效时返回对应的 ``msch_handle_t *``。
+      * - ``NULL``
+        - 索引无效。
+
+.. c:function:: uint8_t msch_get_lun_count(msch_handle_t *msc)
+
+   获取 MSC 实例的逻辑单元数量。数量由 ``GET_MAX_LUN`` 决定，不超过 ``MSCH_LUN_MAX_COUNT``。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``msc``
+        - ``msch_handle_t *``
+        - MSC 实例句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 逻辑单元数量
+        - 实例支持的逻辑单元数量。
+      * - ``0``
+        - 句柄为空或实例尚未完成枚举。
+
+.. c:function:: bool msch_lun_is_ready(msch_handle_t *msc, uint8_t lun)
+
+   查询逻辑单元是否就绪。``INQUIRY``、``TEST UNIT READY`` 和 ``READ CAPACITY(10)`` 全部成功，且未检测到介质变化时，逻辑单元才处于就绪状态。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``msc``
+        - ``msch_handle_t *``
+        - MSC 实例句柄。
+      * - ``lun``
+        - ``uint8_t``
+        - 逻辑单元号。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 逻辑单元已就绪，可进行扇区读写。
+      * - ``false``
+        - 句柄为空、实例尚未完成枚举、逻辑单元号无效或逻辑单元未就绪。
+
+.. c:function:: uint32_t msch_get_sector_size(msch_handle_t *msc, uint8_t lun)
+
+   获取逻辑单元的扇区大小。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``msc``
+        - ``msch_handle_t *``
+        - MSC 实例句柄。
+      * - ``lun``
+        - ``uint8_t``
+        - 逻辑单元号。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 扇区大小
+        - 单位字节。
+      * - ``0``
+        - 参数非法或逻辑单元未就绪。
+
+.. c:function:: uint32_t msch_get_sector_count(msch_handle_t *msc, uint8_t lun)
+
+   获取逻辑单元的扇区数量。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``msc``
+        - ``msch_handle_t *``
+        - MSC 实例句柄。
+      * - ``lun``
+        - ``uint8_t``
+        - 逻辑单元号。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 扇区数量
+        - 逻辑单元可寻址的扇区总数。
+      * - ``0``
+        - 参数非法或逻辑单元未就绪。
+
+.. c:function:: const char *msch_get_vendor_id(msch_handle_t *msc, uint8_t lun)
+
+   获取逻辑单元的 SCSI 厂商识别字符串。该字符串由 ``INQUIRY`` 响应解析得到，以 ``'\0'`` 结尾；逻辑单元尚未完成 ``INQUIRY`` 时为空字符串。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``msc``
+        - ``msch_handle_t *``
+        - MSC 实例句柄。
+      * - ``lun``
+        - ``uint8_t``
+        - 逻辑单元号。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 字符串指针
+        - 厂商识别字符串。
+      * - ``NULL``
+        - 参数非法。
+
+.. c:function:: const char *msch_get_product_id(msch_handle_t *msc, uint8_t lun)
+
+   获取逻辑单元的 SCSI 产品识别字符串。该字符串由 ``INQUIRY`` 响应解析得到，以 ``'\0'`` 结尾；逻辑单元尚未完成 ``INQUIRY`` 时为空字符串。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``msc``
+        - ``msch_handle_t *``
+        - MSC 实例句柄。
+      * - ``lun``
+        - ``uint8_t``
+        - 逻辑单元号。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 字符串指针
+        - 产品识别字符串。
+      * - ``NULL``
+        - 参数非法。
+
+.. c:function:: bool msch_read(msch_handle_t *msc, uint8_t lun, uint32_t sector, uint32_t count, void *buf, msch_xfer_cb cb)
+
+   从逻辑单元发起一次异步扇区读取。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``msc``
+        - ``msch_handle_t *``
+        - MSC 实例句柄。
+      * - ``lun``
+        - ``uint8_t``
+        - 逻辑单元号。
+      * - ``sector``
+        - ``uint32_t``
+        - 起始扇区地址（LBA）。
+      * - ``count``
+        - ``uint32_t``
+        - 待读取的扇区数量，范围为 1 到 65535。
+      * - ``buf``
+        - ``void *``
+        - 接收数据的缓冲区，需 4 字节对齐，长度至少为 ``count`` 与扇区大小的乘积。
+      * - ``cb``
+        - ``msch_xfer_cb``
+        - 读取完成回调，可为 ``NULL``。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 参数非法、逻辑单元未就绪、读写范围超出容量或实例忙。
+
+   传输成功或 SCSI 命令失败时，驱动在完成处理中调用 ``cb``，``rst`` 指示结果；设备断开或实例被解除绑定时，``cb`` 可能不会被调用。
+
+.. c:function:: bool msch_write(msch_handle_t *msc, uint8_t lun, uint32_t sector, uint32_t count, const void *buf, msch_xfer_cb cb)
+
+   向逻辑单元发起一次异步扇区写入。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``msc``
+        - ``msch_handle_t *``
+        - MSC 实例句柄。
+      * - ``lun``
+        - ``uint8_t``
+        - 逻辑单元号。
+      * - ``sector``
+        - ``uint32_t``
+        - 起始扇区地址（LBA）。
+      * - ``count``
+        - ``uint32_t``
+        - 待写入的扇区数量，范围为 1 到 65535。
+      * - ``buf``
+        - ``const void *``
+        - 待发送数据的缓冲区，需 4 字节对齐，长度至少为 ``count`` 与扇区大小的乘积。
+      * - ``cb``
+        - ``msch_xfer_cb``
+        - 写入完成回调，可为 ``NULL``。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 参数非法、逻辑单元未就绪、读写范围超出容量或实例忙。
+
+   传输成功或 SCSI 命令失败时，驱动在完成处理中调用 ``cb``，``rst`` 指示结果；设备断开或实例被解除绑定时，``cb`` 可能不会被调用。

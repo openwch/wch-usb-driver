@@ -123,13 +123,15 @@ static void bulk_only_reset_cb(struct mscd_handle *msc)
 {
 }
 
-static bool flash_read_sector(struct mscd_handle *msc, uint32_t sector)
+static bool flash_read_sector(struct mscd_handle *msc, uint8_t lun, uint32_t sector)
 {
+    if (lun > 0) return false;
     return flash_read(sector, flash_buf);
 }
 
-static bool flash_write_sector(struct mscd_handle *msc, uint32_t sector)
+static bool flash_write_sector(struct mscd_handle *msc, uint8_t lun, uint32_t sector)
 {
+    if (lun > 0) return false;
     bool rst = flash_erase(sector);
     return rst && flash_write(sector, flash_buf);
 }

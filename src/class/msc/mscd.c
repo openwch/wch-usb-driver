@@ -63,147 +63,158 @@ static void bulk_only_cmd_handle(mscd_handle_t *msc, size_t len)
     size_t xfer_len = 0;
     msc->actual_xfer_len = 0;
 
-    switch (msc->cbw.CBWCB[0])
+    if (msc->cbw.bCBWLUN <= msc->max_lun)
     {
-    case SCSI_OPCODE_TEST_UNIT_READY:
-    {
-        memset(&msc->sense, 0, sizeof(msc->sense));
-
-        buf = NULL;
-        xfer_len = 0;
-        break;
-    }
-    case SCSI_OPCODE_REQUEST_SENSE:
-    {
-        scsi_request_sense_cmd_t *request_sense_cmd = (scsi_request_sense_cmd_t *)msc->cbw.CBWCB;
-        scsi_sense_data_t *sense_data = (scsi_sense_data_t *)msc->temp_data;
-
-        memcpy(sense_data, &msc->sense, sizeof(scsi_sense_data_t));
-        memset(&msc->sense, 0, sizeof(msc->sense));
-
-        buf = sense_data;
-        xfer_len = USB_MIN(request_sense_cmd->allocation_length, sizeof(scsi_sense_data_t));
-        break;
-    }
-    case SCSI_OPCODE_INQUIRY:
-    {
-        scsi_inquiry_data_t *inquiry_data = (scsi_inquiry_data_t *)msc->temp_data;
-        memset(inquiry_data, 0, sizeof(scsi_inquiry_data_t));
-        inquiry_data->peripheral_device_type = msc->device_type;
-        inquiry_data->rmb = 1;
-        inquiry_data->version = SCSI_VERSION_SPC_6;
-        inquiry_data->response_data_format = 2;
-        inquiry_data->additional_length = sizeof(scsi_inquiry_data_t) - 5;
-        memcpy(inquiry_data->vendor_identification, msc->vendor_id, sizeof(inquiry_data->vendor_identification));
-        memcpy(inquiry_data->product_identification, msc->product_id, sizeof(inquiry_data->product_identification));
-
-        buf = inquiry_data;
-        xfer_len = sizeof(scsi_inquiry_data_t);
-        break;
-    }
-    case SCSI_OPCODE_START_STOP_UNIT:
-    {
-        scsi_start_stop_unit_cmd_t *start_stop_unit_cmd = (scsi_start_stop_unit_cmd_t *)msc->cbw.CBWCB;
-
-        if (start_stop_unit_cmd->loej || start_stop_unit_cmd->power_condition)
+        switch (msc->cbw.CBWCB[0])
         {
-            /* The storage does not support medium ejection or power condition changes */
-            scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_INVALID_FIELD_IN_CDB, 0);
-            status = MSC_BULK_ONLY_CSW_STATUS_FAILED;
-        }
-        else
+        case SCSI_OPCODE_TEST_UNIT_READY:
         {
             memset(&msc->sense, 0, sizeof(msc->sense));
-        }
 
-        buf = NULL;
-        xfer_len = 0;
-        break;
-    }
-    case SCSI_OPCODE_READ_CAPACITY_10:
-    {
-        scsi_read_capacity_10_data_t *read_capacity_10_data = (scsi_read_capacity_10_data_t *)msc->temp_data;
-        memset(read_capacity_10_data, 0, sizeof(scsi_read_capacity_10_data_t));
-        read_capacity_10_data->returned_logical_block_address = bswap32(msc->sector_count - 1);
-        read_capacity_10_data->block_length_in_bytes = bswap32(msc->sector_size);
+            buf = NULL;
+            xfer_len = 0;
+            break;
+        }
+        case SCSI_OPCODE_REQUEST_SENSE:
+        {
+            scsi_request_sense_cmd_t *request_sense_cmd = (scsi_request_sense_cmd_t *)msc->cbw.CBWCB;
+            scsi_sense_data_t *sense_data = (scsi_sense_data_t *)msc->temp_data;
 
-        buf = read_capacity_10_data;
-        xfer_len = sizeof(scsi_read_capacity_10_data_t);
-        break;
-    }
-    case SCSI_OPCODE_READ_10:
-    {
-        scsi_read_10_cmd_t *read_10_cmd = (scsi_read_10_cmd_t *)msc->cbw.CBWCB;
-        msc->sector_offset = 0;
-        msc->sector_start = bswap32(read_10_cmd->logical_block_address);
-        msc->sector_length = bswap16(read_10_cmd->transfer_length);
-        if (!msc->sector_length)
-        {
-            scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_INVALID_FIELD_IN_CDB, 0);
-            failed = true;
-        }
-        else if (msc->cbw.dCBWDataTransferLength != (uint32_t)msc->sector_length * msc->sector_size)
-        {
-            scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_INVALID_FIELD_IN_CDB, 0);
-            failed = true;
-        }
-        else if (msc->sector_start >= msc->sector_count || msc->sector_length > msc->sector_count - msc->sector_start)
-        {
-            scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_LOGICAL_BLOCK_ADDRESS_OUT_OF_RANGE, 0);
-            failed = true;
-        }
-        else if (!msc->read_sector)
-        {
-            scsi_set_sense(msc, SCSI_SENSE_KEY_HARDWARE_ERROR, SCSI_ASC_INTERNAL_TARGET_FAILURE, 0);
-            failed = true;
-        }
-        else if (!msc->read_sector(msc, msc->sector_start))
-        {
-            scsi_set_sense(msc, SCSI_SENSE_KEY_MEDIUM_ERROR, SCSI_ASC_UNRECOVERED_READ_ERROR, 0);
-            failed = true;
-        }
+            memcpy(sense_data, &msc->sense, sizeof(scsi_sense_data_t));
+            memset(&msc->sense, 0, sizeof(msc->sense));
 
-        buf = msc->sector_buf;
-        xfer_len = msc->sector_size;
-        break;
-    }
-    case SCSI_OPCODE_WRITE_10:
-    {
-        scsi_write_10_cmd_t *write_10_cmd = (scsi_write_10_cmd_t *)msc->cbw.CBWCB;
-        msc->sector_offset = 0;
-        msc->sector_start = bswap32(write_10_cmd->logical_block_address);
-        msc->sector_length = bswap16(write_10_cmd->transfer_length);
-        if (!msc->sector_length)
-        {
-            scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_INVALID_FIELD_IN_CDB, 0);
-            failed = true;
+            buf = sense_data;
+            xfer_len = USB_MIN(request_sense_cmd->allocation_length, sizeof(scsi_sense_data_t));
+            break;
         }
-        else if (msc->cbw.dCBWDataTransferLength != (uint32_t)msc->sector_length * msc->sector_size)
+        case SCSI_OPCODE_INQUIRY:
         {
-            scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_INVALID_FIELD_IN_CDB, 0);
-            failed = true;
-        }
-        else if (msc->sector_start >= msc->sector_count || msc->sector_length > msc->sector_count - msc->sector_start)
-        {
-            scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_LOGICAL_BLOCK_ADDRESS_OUT_OF_RANGE, 0);
-            failed = true;
-        }
-        else if (!msc->write_sector)
-        {
-            scsi_set_sense(msc, SCSI_SENSE_KEY_DATA_PROTECT, SCSI_ASC_WRITE_PROTECTED, 0);
-            failed = true;
-        }
+            scsi_inquiry_data_t *inquiry_data = (scsi_inquiry_data_t *)msc->temp_data;
+            memset(inquiry_data, 0, sizeof(scsi_inquiry_data_t));
+            inquiry_data->peripheral_device_type = msc->device_type;
+            inquiry_data->rmb = 1;
+            inquiry_data->version = SCSI_VERSION_SPC_6;
+            inquiry_data->response_data_format = 2;
+            inquiry_data->additional_length = sizeof(scsi_inquiry_data_t) - 5;
+            memcpy(inquiry_data->vendor_identification, msc->vendor_id, sizeof(inquiry_data->vendor_identification));
+            memcpy(inquiry_data->product_identification, msc->product_id, sizeof(inquiry_data->product_identification));
 
-        buf = msc->sector_buf;
-        xfer_len = msc->sector_size;
-        break;
+            buf = inquiry_data;
+            xfer_len = sizeof(scsi_inquiry_data_t);
+            break;
+        }
+        case SCSI_OPCODE_START_STOP_UNIT:
+        {
+            scsi_start_stop_unit_cmd_t *start_stop_unit_cmd = (scsi_start_stop_unit_cmd_t *)msc->cbw.CBWCB;
+
+            if (start_stop_unit_cmd->loej || start_stop_unit_cmd->power_condition)
+            {
+                /* The storage does not support medium ejection or power condition changes */
+                scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_INVALID_FIELD_IN_CDB, 0);
+                status = MSC_BULK_ONLY_CSW_STATUS_FAILED;
+            }
+            else
+            {
+                memset(&msc->sense, 0, sizeof(msc->sense));
+            }
+
+            buf = NULL;
+            xfer_len = 0;
+            break;
+        }
+        case SCSI_OPCODE_READ_CAPACITY_10:
+        {
+            scsi_read_capacity_10_data_t *read_capacity_10_data = (scsi_read_capacity_10_data_t *)msc->temp_data;
+            memset(read_capacity_10_data, 0, sizeof(scsi_read_capacity_10_data_t));
+            read_capacity_10_data->returned_logical_block_address = bswap32(msc->sector_count - 1);
+            read_capacity_10_data->block_length_in_bytes = bswap32(msc->sector_size);
+
+            buf = read_capacity_10_data;
+            xfer_len = sizeof(scsi_read_capacity_10_data_t);
+            break;
+        }
+        case SCSI_OPCODE_READ_10:
+        {
+            scsi_read_10_cmd_t *read_10_cmd = (scsi_read_10_cmd_t *)msc->cbw.CBWCB;
+            msc->sector_offset = 0;
+            msc->sector_start = bswap32(read_10_cmd->logical_block_address);
+            msc->sector_length = bswap16(read_10_cmd->transfer_length);
+            if (!msc->sector_length)
+            {
+                scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_INVALID_FIELD_IN_CDB, 0);
+                failed = true;
+            }
+            else if (msc->cbw.dCBWDataTransferLength != (uint32_t)msc->sector_length * msc->sector_size)
+            {
+                scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_INVALID_FIELD_IN_CDB, 0);
+                failed = true;
+            }
+            else if (msc->sector_start >= msc->sector_count ||
+                     msc->sector_length > msc->sector_count - msc->sector_start)
+            {
+                scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_LOGICAL_BLOCK_ADDRESS_OUT_OF_RANGE, 0);
+                failed = true;
+            }
+            else if (!msc->read_sector)
+            {
+                scsi_set_sense(msc, SCSI_SENSE_KEY_HARDWARE_ERROR, SCSI_ASC_INTERNAL_TARGET_FAILURE, 0);
+                failed = true;
+            }
+            else if (!msc->read_sector(msc, msc->cbw.bCBWLUN, msc->sector_start))
+            {
+                scsi_set_sense(msc, SCSI_SENSE_KEY_MEDIUM_ERROR, SCSI_ASC_UNRECOVERED_READ_ERROR, 0);
+                failed = true;
+            }
+
+            buf = msc->sector_buf;
+            xfer_len = msc->sector_size;
+            break;
+        }
+        case SCSI_OPCODE_WRITE_10:
+        {
+            scsi_write_10_cmd_t *write_10_cmd = (scsi_write_10_cmd_t *)msc->cbw.CBWCB;
+            msc->sector_offset = 0;
+            msc->sector_start = bswap32(write_10_cmd->logical_block_address);
+            msc->sector_length = bswap16(write_10_cmd->transfer_length);
+            if (!msc->sector_length)
+            {
+                scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_INVALID_FIELD_IN_CDB, 0);
+                failed = true;
+            }
+            else if (msc->cbw.dCBWDataTransferLength != (uint32_t)msc->sector_length * msc->sector_size)
+            {
+                scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_INVALID_FIELD_IN_CDB, 0);
+                failed = true;
+            }
+            else if (msc->sector_start >= msc->sector_count ||
+                     msc->sector_length > msc->sector_count - msc->sector_start)
+            {
+                scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_LOGICAL_BLOCK_ADDRESS_OUT_OF_RANGE, 0);
+                failed = true;
+            }
+            else if (!msc->write_sector)
+            {
+                scsi_set_sense(msc, SCSI_SENSE_KEY_DATA_PROTECT, SCSI_ASC_WRITE_PROTECTED, 0);
+                failed = true;
+            }
+
+            buf = msc->sector_buf;
+            xfer_len = msc->sector_size;
+            break;
+        }
+        default:
+        {
+            scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_INVALID_COMMAND_OPERATION_CODE, 0);
+            failed = true;
+            break;
+        }
+        }
     }
-    default:
+    else
     {
-        scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_INVALID_COMMAND_OPERATION_CODE, 0);
+        USB_LOGW("Handle %p: Unsupported LUN %d", msc, msc->cbw.bCBWLUN);
+        scsi_set_sense(msc, SCSI_SENSE_KEY_ILLEGAL_REQUEST, SCSI_ASC_LOGICAL_UNIT_NOT_SUPPORTED, 0);
         failed = true;
-        break;
-    }
     }
 
     if (failed)
@@ -251,7 +262,7 @@ static void bulk_only_data_handle(mscd_handle_t *msc, size_t len)
         msc->sector_offset++;
         if (msc->sector_offset * msc->sector_size < msc->cbw.dCBWDataTransferLength)
         {
-            if (msc->read_sector && msc->read_sector(msc, msc->sector_start + msc->sector_offset))
+            if (msc->read_sector && msc->read_sector(msc, msc->cbw.bCBWLUN, msc->sector_start + msc->sector_offset))
             {
                 usbd_endp_write(msc->usbd_handle, msc->in_ep->bEndpointAddress, msc->sector_buf,
                                 USB_MIN(msc->cbw.dCBWDataTransferLength, msc->sector_size));
@@ -270,7 +281,7 @@ static void bulk_only_data_handle(mscd_handle_t *msc, size_t len)
     }
     else if (msc->cbw.CBWCB[0] == SCSI_OPCODE_WRITE_10)
     {
-        if (msc->write_sector && msc->write_sector(msc, msc->sector_start + msc->sector_offset))
+        if (msc->write_sector && msc->write_sector(msc, msc->cbw.bCBWLUN, msc->sector_start + msc->sector_offset))
         {
             msc->sector_offset++;
             if (msc->sector_offset * msc->sector_size < msc->cbw.dCBWDataTransferLength)

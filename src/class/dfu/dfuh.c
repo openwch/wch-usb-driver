@@ -24,7 +24,7 @@
 #define DFUH_HANDLE_POOL_SIZE 1
 #endif
 
-#define CTRL_XFER_TIMEOUT          100
+#define CTRL_XFER_TIMEOUT          5000
 #define SUPPORTED_PROTOCOL_VERSION 0x0110
 
 /* @enum */
@@ -35,6 +35,15 @@ typedef enum
     ENUM_STAGE_ENUM_FAILED,
     ENUM_STAGE_END,
 } enum_stage_t;
+
+typedef enum
+{
+    OPS_CODE_IDLE,
+    OPS_CODE_DETACH,
+    OPS_CODE_WRITE,
+    OPS_CODE_READ,
+    OPS_CODE_MANIFEST,
+} ops_code_t;
 
 /* @struct */
 typedef struct dfuh_handle
@@ -48,6 +57,21 @@ typedef struct dfuh_handle
 
     /* Run-time context */
     uint8_t enum_stage;
+    bool status_sync;
+    uint8_t state;
+    uint8_t status;
+    uint8_t ops_code;
+    uint32_t timestamp;
+    uint32_t poll_timeout;
+    uint16_t sector;
+    uint16_t len;
+    uint16_t xfer_len;
+    void *buf;
+    dfuh_detach_cb detach_cb;
+    dfuh_write_cb write_cb;
+    dfuh_read_cb read_cb;
+    dfuh_manifest_cb manifest_cb;
+    __attribute__((aligned(4))) uint8_t ctrl_buf[8];
 } dfuh_handle_t;
 
 /* @global */
@@ -85,6 +109,7 @@ static void dfu_enum_task(dfuh_handle_t *dfu)
 
     case ENUM_STAGE_PRINTF_INFO:
         dfu->enum_stage = ENUM_STAGE_END;
+        dfu->timestamp = usbh_drv_get_timestamp(dfu->dev->host);
         USB_LOGI("Handle %p: Enumeration completed", dfu);
         break;
 
@@ -95,8 +120,219 @@ static void dfu_enum_task(dfuh_handle_t *dfu)
     }
 }
 
+static void run_ctrl_xfer_cb(void *handle, bool rst, const usb_setup_t *setup, const void *buf, uint16_t len)
+{
+    dfuh_handle_t *dfu = (dfuh_handle_t *)handle;
+
+    if (!rst)
+    {
+        if (dfu->itf_desc->bInterfaceProtocol == DFU_PROTOCOL_RUNTIME)
+        {
+            dfu->status_sync = true;
+            dfu->state = DFU_STATE_APP_IDLE;
+            dfu->status = DFU_STATUS_OK;
+            dfu->poll_timeout = 0;
+        }
+        else
+        {
+            dfu->enum_stage = ENUM_STAGE_END;
+            dfu_drv_unbind_cb(dfu->dev, dfu->itf_desc->bInterfaceNumber);
+            return;
+        }
+    }
+
+    if (rst && (setup->bRequest == DFU_REQUEST_DNLOAD || setup->bRequest == DFU_REQUEST_UPLOAD))
+    {
+        dfu->xfer_len = len;
+    }
+
+    switch (setup->bRequest)
+    {
+    case DFU_REQUEST_GETSTATUS:
+        dfu->status_sync = true;
+        if (rst)
+        {
+            dfu_get_status_resp_t *status = (dfu_get_status_resp_t *)dfu->ctrl_buf;
+            dfu->state = status->bState;
+            dfu->status = status->bStatus;
+            dfu->poll_timeout = (status->bwPollTimeout[0] << 0) | (status->bwPollTimeout[1] << 8) |
+                                (status->bwPollTimeout[2] << 16);
+            USB_LOGI("Handle %p: DFU status updated: state %u, status %u, poll timeout %u", dfu, dfu->state,
+                     dfu->status, dfu->poll_timeout);
+
+            if (dfu->status != DFU_STATUS_OK)
+            {
+                dfu->state = DFU_STATE_DFU_ERROR;
+            }
+        }
+        if (dfu->state == DFU_STATE_DFU_DNLOAD_IDLE && dfu->ops_code == OPS_CODE_WRITE)
+        {
+            dfu->ops_code = OPS_CODE_IDLE;
+            if (dfu->write_cb)
+            {
+                dfu->write_cb(dfu, dfu->status == DFU_STATUS_OK, dfu->xfer_len);
+            }
+        }
+        else if ((dfu->state == DFU_STATE_DFU_MANIFEST_WAIT_RESET || dfu->state == DFU_STATE_DFU_IDLE) &&
+                 dfu->ops_code == OPS_CODE_MANIFEST)
+        {
+            dfu->ops_code = OPS_CODE_IDLE;
+            if (dfu->manifest_cb)
+            {
+                dfu->manifest_cb(dfu, dfu->status == DFU_STATUS_OK);
+            }
+        }
+        else if (dfu->state == DFU_STATE_DFU_ERROR)
+        {
+            if (dfu->ops_code == OPS_CODE_WRITE && dfu->write_cb)
+            {
+                dfu->ops_code = OPS_CODE_IDLE;
+                dfu->write_cb(dfu, false, dfu->xfer_len);
+            }
+            else if (dfu->ops_code == OPS_CODE_MANIFEST && dfu->manifest_cb)
+            {
+                dfu->ops_code = OPS_CODE_IDLE;
+                dfu->manifest_cb(dfu, false);
+            }
+            else
+            {
+                dfu->ops_code = OPS_CODE_IDLE;
+            }
+        }
+        break;
+
+    case DFU_REQUEST_DETACH:
+        USB_LOGI("Handle %p: DFU detach request %s", dfu, rst ? "success" : "failed");
+        dfu->ops_code = OPS_CODE_IDLE;
+        if (dfu->detach_cb) dfu->detach_cb(dfu, rst);
+        break;
+
+    case DFU_REQUEST_UPLOAD:
+        dfu->ops_code = OPS_CODE_IDLE;
+        if (dfu->read_cb)
+        {
+            dfu->read_cb(dfu, dfu->status == DFU_STATUS_OK, dfu->xfer_len);
+        }
+        break;
+
+    case DFU_REQUEST_DNLOAD:
+    case DFU_REQUEST_CLRSTATUS:
+    case DFU_REQUEST_ABORT:
+        dfu->status_sync = false;
+        dfu->poll_timeout = 0;
+        dfu->timestamp = usbh_drv_get_timestamp(dfu->dev->host);
+        break;
+    }
+}
+
 static void dfu_run_task(dfuh_handle_t *dfu)
 {
+    if (usbh_is_ctrl_xfering(dfu->dev)) return;
+    if (!dfu->status_sync)
+    {
+        uint32_t timestamp = usbh_drv_get_timestamp(dfu->dev->host);
+        if (timestamp - dfu->timestamp >= dfu->poll_timeout)
+        {
+            usb_setup_t *request = &dfu->dev->ctrl_setup;
+            request->bmRequestType = USB_SET_REQ(USB_DIR_IN, USB_REQ_TYPE_CLASS, USB_REQ_RCPT_INTERFACE);
+            request->bRequest = DFU_REQUEST_GETSTATUS;
+            request->wValue = 0;
+            request->wIndex = dfu->itf_desc->bInterfaceNumber;
+            request->wLength = sizeof(dfu_get_status_resp_t);
+            usbh_ctrl_xfer(dfu->dev, dfu, request, &dfu->ctrl_buf, CTRL_XFER_TIMEOUT, run_ctrl_xfer_cb);
+        }
+        return;
+    }
+    if (dfu->status != DFU_STATUS_OK)
+    {
+        usb_setup_t *request = &dfu->dev->ctrl_setup;
+        request->bmRequestType = USB_SET_REQ(USB_DIR_OUT, USB_REQ_TYPE_CLASS, USB_REQ_RCPT_INTERFACE);
+        request->bRequest = DFU_REQUEST_CLRSTATUS;
+        request->wValue = 0;
+        request->wIndex = dfu->itf_desc->bInterfaceNumber;
+        request->wLength = 0;
+        usbh_ctrl_xfer(dfu->dev, dfu, request, NULL, CTRL_XFER_TIMEOUT, run_ctrl_xfer_cb);
+        return;
+    }
+    if (dfu->state == DFU_STATE_DFU_ERROR)
+    {
+        usb_setup_t *request = &dfu->dev->ctrl_setup;
+        request->bmRequestType = USB_SET_REQ(USB_DIR_OUT, USB_REQ_TYPE_CLASS, USB_REQ_RCPT_INTERFACE);
+        request->bRequest = DFU_REQUEST_ABORT;
+        request->wValue = 0;
+        request->wIndex = dfu->itf_desc->bInterfaceNumber;
+        request->wLength = 0;
+        usbh_ctrl_xfer(dfu->dev, dfu, request, NULL, CTRL_XFER_TIMEOUT, run_ctrl_xfer_cb);
+        return;
+    }
+
+    switch (dfu->ops_code)
+    {
+    case OPS_CODE_DETACH:
+        if (dfu->state == DFU_STATE_APP_IDLE)
+        {
+            usb_setup_t *request = &dfu->dev->ctrl_setup;
+            request->bmRequestType = USB_SET_REQ(USB_DIR_OUT, USB_REQ_TYPE_CLASS, USB_REQ_RCPT_INTERFACE);
+            request->bRequest = DFU_REQUEST_DETACH;
+            request->wValue = dfu->func_desc->wDetachTimeOut;
+            request->wIndex = dfu->itf_desc->bInterfaceNumber;
+            request->wLength = 0;
+            usbh_ctrl_xfer(dfu->dev, dfu, request, NULL, CTRL_XFER_TIMEOUT, run_ctrl_xfer_cb);
+            return;
+        }
+        else if (dfu->detach_cb)
+        {
+            dfu->ops_code = OPS_CODE_IDLE;
+            dfu->detach_cb(dfu, false);
+        }
+        break;
+
+    case OPS_CODE_WRITE:
+        if (dfu->state == DFU_STATE_DFU_IDLE || dfu->state == DFU_STATE_DFU_DNLOAD_IDLE)
+        {
+            usb_setup_t *request = &dfu->dev->ctrl_setup;
+            request->bmRequestType = USB_SET_REQ(USB_DIR_OUT, USB_REQ_TYPE_CLASS, USB_REQ_RCPT_INTERFACE);
+            request->bRequest = DFU_REQUEST_DNLOAD;
+            request->wValue = dfu->sector;
+            request->wIndex = dfu->itf_desc->bInterfaceNumber;
+            request->wLength = USB_MIN(dfu->len, dfu->func_desc->wTransferSize);
+            usbh_ctrl_xfer(dfu->dev, dfu, request, dfu->buf, CTRL_XFER_TIMEOUT, run_ctrl_xfer_cb);
+            return;
+        }
+        else
+        {
+            dfu->status_sync = false;
+        }
+        break;
+
+    case OPS_CODE_READ:
+        usb_setup_t *request = &dfu->dev->ctrl_setup;
+        request->bmRequestType = USB_SET_REQ(USB_DIR_IN, USB_REQ_TYPE_CLASS, USB_REQ_RCPT_INTERFACE);
+        request->bRequest = DFU_REQUEST_UPLOAD;
+        request->wValue = dfu->sector;
+        request->wIndex = dfu->itf_desc->bInterfaceNumber;
+        request->wLength = USB_MIN(dfu->len, dfu->func_desc->wTransferSize);
+        usbh_ctrl_xfer(dfu->dev, dfu, request, dfu->buf, CTRL_XFER_TIMEOUT, run_ctrl_xfer_cb);
+        return;
+
+    case OPS_CODE_MANIFEST:
+        if (dfu->state == DFU_STATE_DFU_IDLE || dfu->state == DFU_STATE_DFU_DNLOAD_IDLE)
+        {
+            usb_setup_t *request = &dfu->dev->ctrl_setup;
+            request->bmRequestType = USB_SET_REQ(USB_DIR_OUT, USB_REQ_TYPE_CLASS, USB_REQ_RCPT_INTERFACE);
+            request->bRequest = DFU_REQUEST_DNLOAD;
+            request->wValue = 0;
+            request->wIndex = dfu->itf_desc->bInterfaceNumber;
+            request->wLength = 0;
+            usbh_ctrl_xfer(dfu->dev, dfu, request, NULL, CTRL_XFER_TIMEOUT, run_ctrl_xfer_cb);
+            return;
+        }
+        else
+        {
+            dfu->status_sync = false;
+        }
+        break;
+    }
 }
 
 void dfuh_drv_task(void)
@@ -164,6 +400,59 @@ bool dfuh_is_dfu_mode(dfuh_handle_t *dfu)
 {
     if (!dfu) return false;
     return dfu->itf_desc->bInterfaceProtocol == DFU_PROTOCOL_DFU;
+}
+
+uint16_t dfuh_get_sector_size(dfuh_handle_t *dfu)
+{
+    if (!dfu) return 0;
+    return dfu->func_desc->wTransferSize;
+}
+
+bool dfuh_detach(dfuh_handle_t *dfu, dfuh_detach_cb cb)
+{
+    if (!dfu || dfu->ops_code != OPS_CODE_IDLE || !dfu->status_sync) return false;
+    if (dfu->itf_desc->bInterfaceProtocol == DFU_PROTOCOL_DFU) return false;
+    dfu->ops_code = OPS_CODE_DETACH;
+    dfu->detach_cb = cb;
+    return true;
+}
+
+bool dfuh_write(dfuh_handle_t *dfu, uint16_t sector, void *buf, uint16_t len, dfuh_write_cb cb)
+{
+    if (!dfu || dfu->ops_code != OPS_CODE_IDLE || !dfu->status_sync) return false;
+    if (dfu->itf_desc->bInterfaceProtocol == DFU_PROTOCOL_RUNTIME) return false;
+    if (!(dfu->func_desc->bmAttributes & DFU_ATTRIBUTES_DOWNLOAD)) return false;
+    if (len && !buf) return false;
+    dfu->ops_code = OPS_CODE_WRITE;
+    dfu->sector = sector;
+    dfu->len = len;
+    dfu->buf = buf;
+    dfu->write_cb = cb;
+    return true;
+}
+
+bool dfuh_read(dfuh_handle_t *dfu, uint16_t sector, void *buf, uint16_t len, dfuh_read_cb cb)
+{
+    if (!dfu || dfu->ops_code != OPS_CODE_IDLE || !dfu->status_sync) return false;
+    if (dfu->itf_desc->bInterfaceProtocol == DFU_PROTOCOL_RUNTIME) return false;
+    if (!(dfu->func_desc->bmAttributes & DFU_ATTRIBUTES_UPLOAD)) return false;
+    if (len && !buf) return false;
+    dfu->ops_code = OPS_CODE_READ;
+    dfu->sector = sector;
+    dfu->len = len;
+    dfu->buf = buf;
+    dfu->read_cb = cb;
+    return true;
+}
+
+bool dfuh_manifest(dfuh_handle_t *dfu, dfuh_manifest_cb cb)
+{
+    if (!dfu || dfu->ops_code != OPS_CODE_IDLE || !dfu->status_sync) return false;
+    if (dfu->itf_desc->bInterfaceProtocol == DFU_PROTOCOL_RUNTIME) return false;
+    if (!(dfu->func_desc->bmAttributes & DFU_ATTRIBUTES_DOWNLOAD)) return false;
+    dfu->ops_code = OPS_CODE_MANIFEST;
+    dfu->manifest_cb = cb;
+    return true;
 }
 
 static dfuh_handle_t *handle_alloc(void)

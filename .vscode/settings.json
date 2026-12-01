@@ -1,7 +1,7 @@
 {
     "C_Cpp.default.includePath": [
         "${workspaceFolder}/include",
-        "${workspaceFolder}/examples/*/*/src",
+        "${workspaceFolder}/examples/host/dfu_test/src",
         "${workspaceFolder}/port/usbhs",
         "${workspaceFolder}/port/usbfs",
 

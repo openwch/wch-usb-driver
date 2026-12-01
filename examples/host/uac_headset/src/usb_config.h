@@ -30,6 +30,7 @@ extern "C" {
 // #define USB_CLASS_CDCD_ACM_DRIVER_EN
 // #define USB_CLASS_CDCD_ECM_DRIVER_EN
 // #define USB_CLASS_UACD_DRIVER_EN
+// #define USB_CLASS_DFUD_DRIVER_EN
 #endif
 
 /* USB class host drivers enable macros */
@@ -39,6 +40,7 @@ extern "C" {
 // #define USB_CLASS_CDCH_ACM_DRIVER_EN
 // #define USB_CLASS_CDCH_ECM_DRIVER_EN
 #define USB_CLASS_UACH_DRIVER_EN
+// #define USB_CLASS_DFUH_DRIVER_EN
 #endif
 
 /* USB driver log output enable macros */
@@ -102,6 +104,11 @@ extern "C" {
 #define UACH_HANDLE_POOL_SIZE             2
 #define UACH_MAX_STREAM_ITF_COUNT         4
 #define UACH_MAX_STREAM_ALT_SETTING_COUNT 4
+#endif
+
+/* USB DFU host class driver configuration macros */
+#ifdef USB_CLASS_DFUH_DRIVER_EN
+#define DFUH_HANDLE_POOL_SIZE 2
 #endif
 
 #ifdef __cplusplus

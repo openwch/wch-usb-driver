@@ -105,6 +105,11 @@ extern "C" {
 #define UACH_MAX_STREAM_ITF_COUNT 4
 #endif
 
+/* USB DFU host class driver configuration macros */
+#ifdef USB_CLASS_DFUH_DRIVER_EN
+#define DFUH_HANDLE_POOL_SIZE 2
+#endif
+
 #ifdef __cplusplus
 }
 #endif

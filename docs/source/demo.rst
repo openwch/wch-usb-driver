@@ -23,6 +23,9 @@
    * - ``examples/device/msc_udisk``
      - 设备
      - MSC U 盘设备，以片上 Flash 作为存储介质
+   * - ``examples/device/dfu_test``
+     - 设备
+     - DFU 升级设备，以片上 Flash 作为升级目标
    * - ``examples/host/hid_km``
      - 主机
      - 枚举键鼠设备，打印按键、鼠标数据及 LED 状态
@@ -38,6 +41,9 @@
    * - ``examples/host/msc_udisk``
      - 主机
      - 枚举 U 盘，通过 FatFs 挂载并遍历文件
+   * - ``examples/host/dfu_test``
+     - 主机
+     - 对 DFU 设备执行分离、下载、回读校验和 Manifest
    * - ``examples/dual_device/cdc_acm_bridge``
      - 双设备
      - 两个 CDC-ACM 实例间双向转发数据
@@ -125,6 +131,17 @@ MSC U 盘设备
 - 以片上 Flash 的末尾区域作为存储介质，扇区大小和数量由板级 ``flash.h`` 定义：ch32v205 为 512 字节 × 448，ch32v30x 为 4096 字节 × 24，ch32v4x7 为 4096 字节 × 64。
 - 逻辑单元 0 报告为直接访问设备，厂商 / 产品字符串为 ``wch.cn`` / ``U-Disk``；``read_sector`` / ``write_sector`` 回调直接调用板级 Flash 读写接口，写扇区前先擦除对应 Flash 扇区。
 
+DFU 升级设备
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+示例目录：``examples/device/dfu_test``。
+
+- 枚举为 DFU 设备：接口 0 使用应用特定类（``USB_CLASS_APPLICATION_SPECIFIC``）和子类 ``DFU_SUBCLASS``，不带端点。Runtime 模式协议为 ``DFU_PROTOCOL_RUNTIME``，VID/PID 为 ``0x1A86/0x0E35``；DFU 模式协议为 ``DFU_PROTOCOL_DFU``，VID/PID 为 ``0x1A86/0xFE35``。
+- 功能描述符属性为 ``0x0F``，包括下载、上传、Manifest 和 WillDetach；分离超时 1000 ms，版本为 0x0110；DFU 模式的传输块大小为板级 Flash 扇区大小（ch32v205 为 512 字节，ch32v30x / ch32v4x7 为 4096 字节）。
+- Runtime 模式只响应 ``DETACH``。收到请求后切换为 DFU 描述符并重新打开设备驱动，以 DFU 模式重新枚举；Device 描述符、配置描述符、字符串和限速描述符均按当前模式返回。
+- DFU 模式下以片上 Flash 作为升级目标：``read_sector`` 从 Flash 读取扇区，最后一扇区按已下载长度返回实际有效长度；``write_sector`` 先擦除再写入扇区并记录已下载长度；``GETSTATUS`` 的轮询超时为 500 ms。
+- 示例未设置 ``jump_app_cb``、``clear_error_cb`` 和 ``reset_state_cb``，Manifest 只更新 DFU 状态，不执行固件跳转。
+
 主机示例
 --------------------
 
@@ -208,6 +225,18 @@ MSC U 盘主机
 - 逻辑单元就绪且扇区大小为 512 字节时，通过 FatFs 的 ``diskio`` 接口将 U 盘挂载为 ``0:``，打印 FAT 类型和总容量，并递归遍历目录树，输出类型、大小、修改时间、属性与名称，最后打印目录数、文件数和总字节数统计。
 - 遍历完成后卸载文件系统并解除绑定；主循环持续调用 ``usbh_drv_task()``、``hubh_drv_task()`` 和 ``msch_drv_task()``，MSC 设备数量变化时重新扫描。
 - 扇区大小不是 512 字节时打印提示并跳过挂载。
+
+DFU 升级主机
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+示例目录：``examples/host/dfu_test``。
+
+- 使能主机、HUB 和 DFU 类驱动，支持直连或经 HUB 连接的 DFU 设备。
+- 准备 8 KB 测试镜像，内容为递增的 32 位数据；升级状态机依次经过 IDLE、DETACH / DOWNLOAD、VERIFY、MANIFEST 和 END。
+- IDLE 阶段通过 ``dfuh_is_dfu_mode()`` 判断接口模式：Runtime 接口调用 ``dfuh_detach()``，DFU 接口直接进入下载。
+- 下载阶段按当前块号和剩余长度调用 ``dfuh_write()``，回调按实际下载长度推进数据偏移和块号；镜像全部写完后进入校验。
+- 校验阶段调用 ``dfuh_read()`` 回读到另一缓冲区并逐字节比较，短包或读取长度超出镜像时结束校验，全部一致则进入 Manifest。
+- Manifest 阶段调用 ``dfuh_manifest()``；主循环持续调用 ``usbh_drv_task()``、``hubh_drv_task()`` 和 ``dfuh_drv_task()``，DFU 设备数量变化时复位升级状态机。
 
 双设备示例
 --------------------

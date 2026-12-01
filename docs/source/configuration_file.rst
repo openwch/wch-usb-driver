@@ -34,6 +34,8 @@
      - 使能 UAC 设备类驱动
    * - ``USB_CLASS_MSCD_DRIVER_EN``
      - 使能 MSC 设备类驱动
+   * - ``USB_CLASS_DFUD_DRIVER_EN``
+     - 使能 DFU 设备类驱动
    * - ``USB_CLASS_HUBH_DRIVER_EN``
      - 使能 HUB 主机类驱动
    * - ``USB_CLASS_HIDH_DRIVER_EN``
@@ -50,6 +52,8 @@
      - 使能 UAC 主机类驱动
    * - ``USB_CLASS_MSCH_DRIVER_EN``
      - 使能 MSC 主机类驱动
+   * - ``USB_CLASS_DFUH_DRIVER_EN``
+     - 使能 DFU 主机类驱动
 
 日志
 --------------------
@@ -207,3 +211,15 @@ MSC 主机类参数
    * - ``MSCH_LUN_MAX_COUNT``
      - 4
      - 单个 MSC 实例可管理的逻辑单元数量上限
+
+DFU 主机类参数
+--------------------
+
+.. list-table::
+
+   * - 宏
+     - 默认值
+     - 说明
+   * - ``DFUH_HANDLE_POOL_SIZE``
+     - 1
+     - DFU 主机句柄数量上限

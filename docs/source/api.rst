@@ -1203,6 +1203,106 @@ MSC 设备类驱动实现 USB 大容量存储类（Mass Storage Class）的 Bulk
 
    端点传输完成回调、类请求回调和 ``read_sector`` / ``write_sector`` 均在 USB 中断上下文中执行，回调内应避免耗时操作。
 
+DFU类驱动
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+DFU 设备类驱动实现 USB 设备固件升级（Device Firmware Upgrade）类请求处理，支持 Runtime 与 DFU 两种工作模式。应用需填写 ``dfud_handle_t`` 后调用 ``dfud_drv_open()``，通常在 ``USBD_EVENT_ENUM_COMPLETED`` 回调中完成初始化；从 Runtime 模式切换到 DFU 模式后，需使用 DFU 描述符重新枚举并重新打开驱动。
+
+驱动的接口描述符由应用提供：接口类为 ``USB_CLASS_APPLICATION_SPECIFIC``，子类为 ``DFU_SUBCLASS``，协议为 ``DFU_PROTOCOL_RUNTIME`` 或 ``DFU_PROTOCOL_DFU``，不带端点，并包含一个 ``dfu_desc_functional_t`` 功能描述符。驱动仅处理接收者为接口、请求类型为类（Class）的请求：
+
+- Runtime 模式（``is_dfu_mode`` 为 ``false``）只接受 ``DETACH`` 请求。收到请求后，驱动在状态阶段调用 ``jump_dfu_cb``，由应用切换为 DFU 描述符并重新初始化 USB 设备。
+- DFU 模式（``is_dfu_mode`` 为 ``true``）处理 ``DNLOAD``、``UPLOAD``、``CLRSTATUS`` 和 ``ABORT`` 请求。``DNLOAD`` 的 ``wLength`` 为 0 时表示 Manifest，驱动调用 ``jump_app_cb`` 通知应用跳转到新固件。
+- ``GETSTATUS`` 和 ``GETSTATE`` 在两种模式下均可用。
+
+下载与上传数据均经 ``sector_buf`` 中转。``DNLOAD`` 与 ``UPLOAD`` 的 ``wValue`` 为主机指定的块号（扇区号），驱动将其原样传给 ``write_sector`` / ``read_sector``。
+
+.. c:struct:: dfud_handle_t
+
+   DFU 设备类驱动句柄。各成员由应用在调用 ``dfud_drv_open()`` 前填写。
+
+   .. list-table::
+
+      * - 成员
+        - 类型
+        - 必选
+        - 说明
+      * - ``usbd_handle``
+        - ``usbd_handle_t *``
+        - 是
+        - 关联的设备核心驱动句柄。
+      * - ``itf_num``
+        - ``uint8_t``
+        - 是
+        - DFU 接口号。
+      * - ``is_dfu_mode``
+        - ``bool``
+        - 是
+        - 工作模式。``false`` 为 Runtime 模式，``true`` 为 DFU 模式，决定驱动的初始状态和可接受的请求。
+      * - ``sector_buf``
+        - ``void *``
+        - 是
+        - 单扇区数据缓冲区，长度至少为 ``sector_size``。``DNLOAD`` 接收和 ``UPLOAD`` 发送的数据均存放于该缓冲区。
+      * - ``sector_size``
+        - ``uint32_t``
+        - 是
+        - 单次下载 / 上传的最大数据长度，单位字节，通常等于 Flash 扇区大小。
+      * - ``poll_timeout``
+        - ``uint32_t``
+        - 否
+        - ``GETSTATUS`` 响应中的 ``bwPollTimeout``，单位毫秒；驱动取该值的低 3 字节写入响应。
+      * - ``jump_dfu_cb``
+        - ``void (*)(struct dfud_handle *, uint16_t)``
+        - 否
+        - Runtime 模式收到 ``DETACH`` 请求后调用，``timeout`` 为请求的 ``wValue``，即主机指定的分离超时（毫秒）。应用通常在回调中切换为 DFU 描述符并重新初始化 USB 设备。
+      * - ``clear_error_cb``
+        - ``void (*)(struct dfud_handle *)``
+        - 否
+        - 收到 ``CLRSTATUS`` 请求后调用。驱动已在此之前将 ``status`` 置为 ``DFU_STATUS_OK``。
+      * - ``reset_state_cb``
+        - ``void (*)(struct dfud_handle *)``
+        - 否
+        - 收到 ``ABORT`` 请求后调用。驱动已在此之前将状态复位为 ``DFU_STATE_DFU_IDLE``。
+      * - ``read_sector``
+        - ``uint16_t (*)(struct dfud_handle *, uint16_t, uint16_t)``
+        - 否
+        - ``UPLOAD`` 请求处理回调。``sector`` 为块号（请求的 ``wValue``），``len`` 为请求的 ``wLength``。回调需将数据写入 ``sector_buf`` 并返回实际长度；返回 ``0`` 时发送零长度包。未设置时驱动发送零长度响应。
+      * - ``write_sector``
+        - ``dfu_status_t (*)(struct dfud_handle *, uint16_t, uint16_t)``
+        - 否
+        - ``DNLOAD`` 数据阶段完成后调用。``sector`` 为块号（请求的 ``wValue``），``len`` 为实际接收长度。回调需将 ``sector_buf`` 中的数据写入存储介质，并返回 ``dfu_status_t`` 状态。未设置时驱动不更新 ``status``。
+      * - ``jump_app_cb``
+        - ``dfu_status_t (*)(struct dfud_handle *)``
+        - 否
+        - 收到表示 Manifest 的零长度 ``DNLOAD`` 请求时调用。应用在此完成校验并跳转到新固件；返回 ``DFU_STATUS_OK`` 时驱动进入 ``DFU_STATE_DFU_MANIFEST_WAIT_RESET``，否则进入 ``DFU_STATE_DFU_ERROR``。
+      * - ``state``、``status``、``temp_data``
+        - —
+        - —
+        - DFU 状态机的运行时上下文，由驱动维护，应用无需初始化。``state`` 取值见 ``dfu_state_t``，``status`` 取值见 ``dfu_status_t``。
+
+.. c:function:: bool dfud_drv_open(dfud_handle_t *dfud)
+
+   打开 DFU 设备类驱动。驱动按 ``itf_num`` 注册接口控制请求回调，并根据 ``is_dfu_mode`` 将状态初始化为 ``DFU_STATE_APP_IDLE`` 或 ``DFU_STATE_DFU_IDLE``，将 ``status`` 置为 ``DFU_STATUS_OK``。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``dfud``
+        - ``dfud_handle_t *``
+        - DFU 类驱动句柄。``usbd_handle``、``sector_buf`` 和 ``sector_size`` 必须有效。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 打开成功。
+      * - ``false``
+        - 参数非法或接口控制请求回调注册失败。失败时驱动会注销该接口的回调。
+
+   类请求回调以及 ``read_sector`` / ``write_sector`` 等回调均在 USB 中断上下文中执行，回调内应避免耗时操作。
+
 主机
 ----------------------------
 
@@ -3153,3 +3253,345 @@ MSC 主机类驱动实现 USB 大容量存储设备的主机端，按 Bulk-Only 
         - 参数非法、逻辑单元未就绪、读写范围超出容量或实例忙。
 
    传输成功或 SCSI 命令失败时，驱动在完成处理中调用 ``cb``，``rst`` 指示结果；设备断开或实例被解除绑定时，``cb`` 可能不会被调用。
+
+DFU类驱动
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+DFU 主机类驱动实现 DFU 设备的主机端，完成 DFU 接口枚举、状态轮询以及固件下载、上传和 Manifest 流程。典型使用流程如下：
+
+1. 调用 ``dfuh_drv_open()`` 注册类驱动；
+2. 在主循环中调用 ``dfuh_drv_task()`` 和 ``usbh_drv_task()``；
+3. 通过 ``dfuh_get_count()`` / ``dfuh_get_handle()`` 获取已完成枚举的 DFU 实例；
+4. 通过 ``dfuh_is_dfu_mode()`` 区分 Runtime 与 DFU 模式：Runtime 接口需先调用 ``dfuh_detach()``，使设备重新枚举为 DFU 模式；
+5. 在 DFU 模式下调用 ``dfuh_write()`` 下载固件、``dfuh_read()`` 回读校验，最后调用 ``dfuh_manifest()`` 完成升级。
+
+驱动按接口类 ``USB_CLASS_APPLICATION_SPECIFIC`` 和子类 ``DFU_SUBCLASS`` 匹配设备，要求备用设置 0 的接口协议为 ``DFU_PROTOCOL_RUNTIME`` 或 ``DFU_PROTOCOL_DFU``，并在同一配置描述符中包含长度正确的 ``dfu_desc_functional_t`` 功能描述符；``bcdDFUVersion`` 高于 0x0110 时不支持。绑定后驱动在任务中输出接口信息并完成枚举，实例可管理的数量由 ``DFUH_HANDLE_POOL_SIZE`` 决定。
+
+驱动在任务中按 ``bwPollTimeout`` 轮询 ``GETSTATUS``，并在执行下载、上传、Manifest 或分离操作前确认设备状态；``status`` 非 ``DFU_STATUS_OK`` 时先发送 ``CLRSTATUS`` 清除错误，若状态仍为 ``DFU_STATE_DFU_ERROR`` 再发送 ``ABORT``。DFU 模式下控制传输失败时，驱动解除该接口的绑定（设备通常已复位或重新枚举）。
+
+.. note::
+
+   下载、上传、Manifest 和分离均为异步操作：提交接口仅记录请求，由 ``dfuh_drv_task()`` 执行，完成时在主机任务上下文中调用回调。同一实例同一时间只能处理一个操作，实例忙或尚未完成状态同步时再次提交会返回 ``false``。每次 ``dfuh_write()`` / ``dfuh_read()`` 只传输一个块，长度超过功能描述符 ``wTransferSize`` 的部分不会发送，应用需按块循环调用。
+
+.. c:type:: dfuh_detach_cb
+
+   分离完成回调函数类型。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``dfu``
+        - ``dfuh_handle_t *``
+        - DFU 实例句柄。
+      * - ``rst``
+        - ``bool``
+        - 为 ``true`` 表示 ``DETACH`` 请求成功；为 ``false`` 表示设备不处于 ``DFU_STATE_APP_IDLE`` 或请求失败。
+
+.. c:type:: dfuh_manifest_cb
+
+   Manifest 完成回调函数类型。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``dfu``
+        - ``dfuh_handle_t *``
+        - DFU 实例句柄。
+      * - ``rst``
+        - ``bool``
+        - 为 ``true`` 表示设备已完成固件处理。
+
+.. c:type:: dfuh_write_cb
+
+   下载完成回调函数类型。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``dfu``
+        - ``dfuh_handle_t *``
+        - DFU 实例句柄。
+      * - ``rst``
+        - ``bool``
+        - 为 ``true`` 表示设备报告 ``DFU_STATUS_OK``。
+      * - ``len``
+        - ``uint16_t``
+        - 本次实际下载的字节数。
+
+.. c:type:: dfuh_read_cb
+
+   上传完成回调函数类型。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``dfu``
+        - ``dfuh_handle_t *``
+        - DFU 实例句柄。
+      * - ``rst``
+        - ``bool``
+        - 为 ``true`` 表示本次读取成功。
+      * - ``len``
+        - ``uint16_t``
+        - 本次实际读取的字节数。
+
+.. c:function:: void dfuh_drv_task(void)
+
+   DFU 类驱动任务处理函数，处理实例枚举、状态轮询和下载 / 上传 / Manifest / 分离操作。应用需在主循环中周期性调用。该函数无参数、无返回值。
+
+.. c:function:: bool dfuh_drv_open(usbh_handle_t *h)
+
+   向主机注册 DFU 类驱动。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``h``
+        - ``usbh_handle_t *``
+        - 主机驱动句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注册成功。
+      * - ``false``
+        - 参数非法或注册失败。
+
+.. c:function:: bool dfuh_drv_close(usbh_handle_t *h)
+
+   注销 DFU 类驱动。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``h``
+        - ``usbh_handle_t *``
+        - 主机驱动句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注销成功。
+      * - ``false``
+        - 参数非法或注销失败。
+
+.. c:function:: size_t dfuh_get_count(void)
+
+   获取已完成接口枚举的 DFU 实例数量，包括 Runtime 与 DFU 两种接口。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 实例数量
+        - 已完成枚举的 DFU 实例数量。
+      * - ``0``
+        - 未连接 DFU 设备。
+
+.. c:function:: dfuh_handle_t *dfuh_get_handle(size_t index)
+
+   按索引获取已完成枚举的 DFU 实例句柄。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``index``
+        - ``size_t``
+        - 实例索引，从 0 开始。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 实例句柄
+        - 索引有效时返回对应的 ``dfuh_handle_t *``。
+      * - ``NULL``
+        - 索引无效。
+
+.. c:function:: bool dfuh_is_dfu_mode(dfuh_handle_t *dfu)
+
+   查询实例当前接口的工作模式。该函数根据接口协议判断，不反映 DFU 状态机的具体状态。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``dfu``
+        - ``dfuh_handle_t *``
+        - DFU 实例句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 接口协议为 ``DFU_PROTOCOL_DFU``。
+      * - ``false``
+        - 接口协议为 ``DFU_PROTOCOL_RUNTIME``，或句柄为空。
+
+.. c:function:: uint16_t dfuh_get_sector_size(dfuh_handle_t *dfu)
+
+   获取实例的传输块大小，即功能描述符中的 ``wTransferSize``。``dfuh_write()`` / ``dfuh_read()`` 单次传输的数据长度不会超过该值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``dfu``
+        - ``dfuh_handle_t *``
+        - DFU 实例句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 传输块大小
+        - 单位字节。
+      * - ``0``
+        - 句柄为空。
+
+.. c:function:: bool dfuh_detach(dfuh_handle_t *dfu, dfuh_detach_cb cb)
+
+   请求 Runtime 接口进入 DFU 模式。驱动在设备处于 ``DFU_STATE_APP_IDLE`` 时发送 ``DETACH`` 请求，否则直接以 ``rst`` 为 ``false`` 调用回调。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``dfu``
+        - ``dfuh_handle_t *``
+        - DFU 实例句柄。
+      * - ``cb``
+        - ``dfuh_detach_cb``
+        - 分离完成回调，可为 ``NULL``。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 句柄为空、实例忙、状态尚未同步，或接口已处于 DFU 模式。
+
+   该接口仅适用于 Runtime 接口。设备收到 ``DETACH`` 后通常复位并重新枚举，原实例会被解除绑定；升级流程应在 ``dfuh_get_count()`` 变化后重新获取句柄。
+
+.. c:function:: bool dfuh_write(dfuh_handle_t *dfu, uint16_t sector, void *buf, uint16_t len, dfuh_write_cb cb)
+
+   向 DFU 设备发起一次异步块下载（``DNLOAD``）。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``dfu``
+        - ``dfuh_handle_t *``
+        - DFU 实例句柄。
+      * - ``sector``
+        - ``uint16_t``
+        - 块号（扇区号），作为请求的 ``wValue``。
+      * - ``buf``
+        - ``void *``
+        - 待发送数据的缓冲区，在操作完成前必须保持有效。
+      * - ``len``
+        - ``uint16_t``
+        - 待发送的字节数；实际发送长度为 ``len`` 与 ``wTransferSize`` 中的较小值。
+      * - ``cb``
+        - ``dfuh_write_cb``
+        - 下载完成回调，可为 ``NULL``。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 句柄为空、实例忙、状态尚未同步、接口处于 Runtime 模式、功能描述符未声明 ``DFU_ATTRIBUTES_DOWNLOAD``，或 ``len`` 非 0 时 ``buf`` 为空。
+
+   下载数据完成传输后，驱动在后续 ``GETSTATUS`` 中等待设备进入 ``DFU_STATE_DFU_DNLOAD_IDLE``，再调用 ``cb``；若设备报告错误，则以 ``rst`` 为 ``false`` 调用。DFU 模式下控制传输失败时实例会被解除绑定，``cb`` 可能不会被调用。
+
+.. c:function:: bool dfuh_read(dfuh_handle_t *dfu, uint16_t sector, void *buf, uint16_t len, dfuh_read_cb cb)
+
+   向 DFU 设备发起一次异步块上传（``UPLOAD``）。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``dfu``
+        - ``dfuh_handle_t *``
+        - DFU 实例句柄。
+      * - ``sector``
+        - ``uint16_t``
+        - 块号（扇区号），作为请求的 ``wValue``。
+      * - ``buf``
+        - ``void *``
+        - 接收数据的缓冲区，长度至少为实际传输长度（不超过 ``wTransferSize``），在操作完成前必须保持有效。
+      * - ``len``
+        - ``uint16_t``
+        - 期望读取的最大字节数；实际请求长度为 ``len`` 与 ``wTransferSize`` 中的较小值。
+      * - ``cb``
+        - ``dfuh_read_cb``
+        - 上传完成回调，可为 ``NULL``。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 句柄为空、实例忙、状态尚未同步、接口处于 Runtime 模式、功能描述符未声明 ``DFU_ATTRIBUTES_UPLOAD``，或 ``len`` 非 0 时 ``buf`` 为空。
+
+   上传完成后驱动调用 ``cb``，``len`` 为实际读取的字节数。DFU 模式下控制传输失败时实例会被解除绑定，``cb`` 可能不会被调用。
+
+.. c:function:: bool dfuh_manifest(dfuh_handle_t *dfu, dfuh_manifest_cb cb)
+
+   向 DFU 设备发起一次异步 Manifest，即发送 ``wLength`` 为 0 的 ``DNLOAD`` 请求，通知设备的固件下载已完成。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``dfu``
+        - ``dfuh_handle_t *``
+        - DFU 实例句柄。
+      * - ``cb``
+        - ``dfuh_manifest_cb``
+        - Manifest 完成回调，可为 ``NULL``。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 句柄为空、实例忙、状态尚未同步、接口处于 Runtime 模式，或功能描述符未声明 ``DFU_ATTRIBUTES_DOWNLOAD``。
+
+   设备处理完成后，驱动在 ``GETSTATUS`` 中等待状态变为 ``DFU_STATE_DFU_MANIFEST_WAIT_RESET`` 或 ``DFU_STATE_DFU_IDLE``，再调用 ``cb``。成功完成 Manifest 后设备可能复位，实例随后被解除绑定。

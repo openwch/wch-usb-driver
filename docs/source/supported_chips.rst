@@ -9,6 +9,34 @@
      - 芯片
      - USB 控制器（索引）
      - 数量
+   * - ch32l103
+     - ch32l103c8t6
+     - USBFS（0）
+     - 1
+   * - ch32l103
+     - ch32l103f8p6
+     - USBFS（0）
+     - 1
+   * - ch32l103
+     - ch32l103f8u6
+     - USBFS（0）
+     - 1
+   * - ch32l103
+     - ch32l103g8r6
+     - USBFS（0）
+     - 1
+   * - ch32l103
+     - ch32l103k8u6
+     - USBFS（0）
+     - 1
+   * - ch32l103
+     - ch32l103k8u7
+     - USBFS（0）
+     - 1
+   * - ch32l103
+     - ch32m103g8r6
+     - USBFS（0）
+     - 1
    * - ch32v4x7
      - ch32v407vet6
      - USBHS1（0）、USBHS2（1）
@@ -32,6 +60,70 @@
    * - ch32v4x7
      - ch32v467ret6
      - USBHS（0）
+     - 1
+   * - ch32v20x
+     - ch32v203c6t6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v203c6u6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v203c8t6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v203c8u6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v203f6p6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v203f8p6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v203f8u6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v203g6u6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v203g8r6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v203k8t6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v203k8u7
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v203rbt6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v208cbu6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v208gbu6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v208rbt6
+     - USBFS（0）
+     - 1
+   * - ch32v20x
+     - ch32v208wbu6
+     - USBFS（0）
      - 1
    * - ch32v30x
      - ch32v303cbt6

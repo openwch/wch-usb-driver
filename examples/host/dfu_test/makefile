@@ -10,6 +10,11 @@ SUPPORTED_CHIPS := \
 	ch32v467ret6 \
 	ch32v467vet6 \
 	ch32v467weu6 \
+	ch32v203rbt6 \
+	ch32v208cbu6 \
+	ch32v208gbu6 \
+	ch32v208rbt6 \
+	ch32v208wbu6 \
 	ch32v303cbt6 \
 	ch32v303rbt6 \
 	ch32v303rct6 \

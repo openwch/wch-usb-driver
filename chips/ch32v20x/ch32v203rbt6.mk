@@ -1,0 +1,12 @@
+########################################
+# Makefile for CH32V203RBT6 Chip
+########################################
+
+# --- Assembly Source Files ---
+ASMS += $(FAMILY_DIR)/sdk/Startup/startup_ch32v20x_D8.S
+
+# --- Compiler Flags ---
+CFLAGS += -DCH32V20x_D8 -DUSB_COUNT=1 -DFLASH_SECTOR_COUNT=24
+
+# --- Linker Flags ---
+LDFLAGS += -T "$(FAMILY_DIR)/sdk/Ld/Link_xb.ld"

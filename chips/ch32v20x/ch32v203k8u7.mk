@@ -1,0 +1,12 @@
+########################################
+# Makefile for CH32V203K8U7 Chip
+########################################
+
+# --- Assembly Source Files ---
+ASMS += $(FAMILY_DIR)/sdk/Startup/startup_ch32v20x_D6.S
+
+# --- Compiler Flags ---
+CFLAGS += -DCH32V20x_D6 -DUSB_COUNT=1 -DFLASH_SECTOR_COUNT=8
+
+# --- Linker Flags ---
+LDFLAGS += -T "$(FAMILY_DIR)/sdk/Ld/Link_x8.ld"

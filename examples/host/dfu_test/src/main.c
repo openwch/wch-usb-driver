@@ -47,7 +47,16 @@ static __attribute__((aligned(4))) uint8_t verify_data[sizeof(program_data) + 40
 
 static void detach_cb(dfuh_handle_t *dfu, bool rst)
 {
-    upgrade_stage = rst ? UPGRADE_STAGE_DOWNLOAD : UPGRADE_STAGE_END;
+    if (rst)
+    {
+        printf("DFU upgrade: Detach request accepted, waiting for re-enumeration\n");
+        upgrade_stage = UPGRADE_STAGE_DOWNLOAD;
+    }
+    else
+    {
+        printf("DFU upgrade: Detach request failed\n");
+        upgrade_stage = UPGRADE_STAGE_END;
+    }
 }
 
 static void write_cb(dfuh_handle_t *dfu, bool rst, uint16_t len)

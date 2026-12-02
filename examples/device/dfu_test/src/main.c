@@ -132,6 +132,7 @@ static void jump_dfu_cb(struct dfud_handle *dfud, uint16_t timeout)
 {
     is_dfu_mode = true;
     usbd_drv_close(usbd_handle);
+    board_delay_ms(timeout);
     usbd_drv_open(usbd_handle, USB_SPEED_HIGH, false, get_stand_desc_cb);
 }
 

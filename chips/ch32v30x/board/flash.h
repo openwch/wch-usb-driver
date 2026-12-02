@@ -23,8 +23,11 @@ extern "C" {
 #endif
 
 /* @define */
-#define FLASH_SECTOR_SIZE  4096
+#define FLASH_SECTOR_SIZE 4096
+
+#ifndef FLASH_SECTOR_COUNT
 #define FLASH_SECTOR_COUNT 24
+#endif
 
 /* @function declarations */
 void flash_init();

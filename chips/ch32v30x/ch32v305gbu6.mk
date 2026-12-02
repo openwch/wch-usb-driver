@@ -6,7 +6,7 @@
 ASMS += $(FAMILY_DIR)/sdk/Startup/startup_ch32v30x_D8C.S
 
 # --- Compiler Flags ---
-CFLAGS += -DCH32V30x_D8C -DUSB_COUNT=1
+CFLAGS += -DCH32V30x_D8C -DUSB_COUNT=1 -DFLASH_SECTOR_COUNT=24
 
 # --- Linker Flags ---
 LDFLAGS += -T "$(FAMILY_DIR)/sdk/Ld/Link_xb.ld"

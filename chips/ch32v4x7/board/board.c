@@ -69,6 +69,11 @@ void board_disable_irq(void)
     __asm volatile("fence.i");
 }
 
+void board_delay_ms(uint32_t ms)
+{
+    Delay_Ms(ms);
+}
+
 const uint8_t *board_get_mac_address(void)
 {
     static uint8_t mac_addr[6];

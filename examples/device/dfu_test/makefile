@@ -4,6 +4,13 @@
 
 # --- Supported chips ---
 SUPPORTED_CHIPS := \
+	ch32f203c8t6 \
+	ch32f203c8u6 \
+	ch32f203k8t6 \
+	ch32f205rbt6 \
+	ch32f207vct6 \
+	ch32f208rbt6 \
+	ch32f208wbu6 \
 	ch32h415reu6 \
 	ch32h416rdu6 \
 	ch32h417meu6 \
@@ -22,14 +29,10 @@ SUPPORTED_CHIPS := \
 	ch32v467ret6 \
 	ch32v467vet6 \
 	ch32v467weu6 \
-	ch32v203c6t6 \
-	ch32v203c6u6 \
 	ch32v203c8t6 \
 	ch32v203c8u6 \
-	ch32v203f6p6 \
 	ch32v203f8p6 \
 	ch32v203f8u6 \
-	ch32v203g6u6 \
 	ch32v203g8r6 \
 	ch32v203k8t6 \
 	ch32v203k8u7 \

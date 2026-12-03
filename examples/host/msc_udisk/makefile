@@ -51,7 +51,11 @@ SUPPORTED_CHIPS := \
 	ch32v205cct6 \
 	ch32v205rct6 \
 	ch32v205vct6 \
-	ch32v203cct6
+	ch32v203cct6 \
+	ch32x305rct6 \
+	ch32x315ccu6 \
+	ch32x315mcu6 \
+	ch32x315wcu6
 
 # --- Include Host Examples Makefile ---
 include ../host.mk

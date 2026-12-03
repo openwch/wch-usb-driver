@@ -34,5 +34,10 @@
         "${workspaceFolder}/chips/ch32v205/sdk/Core",
         "${workspaceFolder}/chips/ch32v205/sdk/Debug",
         "${workspaceFolder}/chips/ch32v205/sdk/Peripheral/inc",
+
+        "${workspaceFolder}/chips/ch32x3x5/board",
+        "${workspaceFolder}/chips/ch32x3x5/sdk/Core",
+        "${workspaceFolder}/chips/ch32x3x5/sdk/Debug",
+        "${workspaceFolder}/chips/ch32x3x5/sdk/Peripheral/inc",
     ],
 }

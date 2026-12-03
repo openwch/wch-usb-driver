@@ -4,6 +4,11 @@
 
 # --- Supported chips ---
 SUPPORTED_CHIPS := \
+	ch32h415reu6 \
+	ch32h416rdu6 \
+	ch32h417meu6 \
+	ch32h417qeu6 \
+	ch32h417weu6 \
 	ch32l103c8t6 \
 	ch32l103f8p6 \
 	ch32l103f8u6 \

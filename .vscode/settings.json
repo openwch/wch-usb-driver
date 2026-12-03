@@ -5,6 +5,11 @@
         "${workspaceFolder}/port/usbhs",
         "${workspaceFolder}/port/usbfs",
 
+        "${workspaceFolder}/chips/ch32h417/board",
+        "${workspaceFolder}/chips/ch32h417/sdk/Core",
+        "${workspaceFolder}/chips/ch32h417/sdk/Debug",
+        "${workspaceFolder}/chips/ch32h417/sdk/Peripheral/inc",
+
         "${workspaceFolder}/chips/ch32l103/board",
         "${workspaceFolder}/chips/ch32l103/sdk/Core",
         "${workspaceFolder}/chips/ch32l103/sdk/Debug",

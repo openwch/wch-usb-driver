@@ -21,7 +21,8 @@
 并把 .cproject、.project、.template、.wvproj 四个文件中的 mrs_project
 全部替换为目标示例程序名称（可用 --name-format 覆盖，默认即示例目录名）。
 模板通过 PARENT-4-PROJECT_LOC/SRC 链接芯片 SDK，因此输出路径应位于
-MRS 工作区的对应层级，例如 <工作区>/USB/New。
+MRS 工作区的对应层级，例如 <工作区>/USB/New；生成时会把 chips/<系列>/sdk
+复制为与 USB 同级的 SRC 目录。
 """
 
 from __future__ import annotations
@@ -43,6 +44,8 @@ MRS_REQUIRED_FILES = (".cproject", ".project")
 MRS_TEXT_TEMPLATE_FILES = (".cproject", ".project", ".template")
 MRS_WVPROJ_SUFFIX = ".wvproj"
 MRS_PROJECT_NAME = "mrs_project"
+SDK_DIR_NAME = "sdk"
+MRS_SOURCE_DIR_NAME = "SRC"
 PROJECT_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
@@ -74,8 +77,8 @@ def discover_series(root: Path) -> list[str]:
     )
 
 
-def validate_series(root: Path, series: str) -> tuple[Path, Path]:
-    """校验芯片系列及其 MRS 模板，返回 (系列目录, 模板目录)。"""
+def validate_series(root: Path, series: str) -> tuple[Path, Path, Path]:
+    """校验芯片系列及其 MRS 模板，返回 (系列目录, 模板目录, SDK 目录)。"""
     series_dir = root / CHIP_ROOT / series
     board_dir = series_dir / "board"
     mrs_dir = series_dir / MRS_TEMPLATE_NAME
@@ -95,7 +98,13 @@ def validate_series(root: Path, series: str) -> tuple[Path, Path]:
             f"芯片系列 '{series}' 的 MRS 模板缺少文件：{'、'.join(missing)}"
         )
 
-    return series_dir, mrs_dir
+    sdk_dir = series_dir / SDK_DIR_NAME
+    if not sdk_dir.is_dir():
+        raise ValueError(
+            f"芯片系列 '{series}' 缺少 SDK 目录：{sdk_dir}"
+        )
+
+    return series_dir, mrs_dir, sdk_dir
 
 
 def discover_examples(root: Path) -> list[tuple[str, str, Path]]:
@@ -273,6 +282,33 @@ def remove_path(path: Path) -> None:
         shutil.rmtree(path)
 
 
+def mrs_src_root(output: Path) -> Path:
+    """返回 MRS 工作区中与 USB 同级的 SRC 目录。
+
+    .project 通过 PARENT-4-PROJECT_LOC/SRC 链接芯片 SDK。工程目录的层级为
+    <输出路径>/<分组>/<示例名>，向上 4 级即 <输出路径>/../..，对应
+    <工作区>/USB/New 中的 <工作区>，所以 SRC 与 USB 同级。
+    """
+    return output.parent.parent / MRS_SOURCE_DIR_NAME
+
+
+def generate_src(sdk_dir: Path, src_root: Path) -> None:
+    """把芯片 SDK 复制为 SRC 目录，完成后原子替换目标路径。"""
+    src_root.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(
+        tempfile.mkdtemp(prefix=f".{src_root.name}.", dir=src_root.parent)
+    )
+
+    try:
+        copy_tree(sdk_dir, staging)
+        if src_root.exists() or src_root.is_symlink():
+            remove_path(src_root)
+        os.replace(staging, src_root)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+
+
 def generate_project(
     root: Path,
     example_dir: Path,
@@ -349,6 +385,8 @@ def build_parser() -> argparse.ArgumentParser:
             "      ├── include/\n"
             "      ├── port/\n"
             "      └── src/\n\n"
+            "同时在 <输出路径> 上两级（与 USB 同级）生成 SRC/，内容为\n"
+            "chips/<系列>/sdk，供 .project 的 PARENT-4-PROJECT_LOC/SRC 链接。\n\n"
             "示例：\n"
             "  python tools/gen_mrs_project.py ch32v30x USB/New\n"
             "  python tools/gen_mrs_project.py ch32v30x USB/New --dry-run\n"
@@ -422,7 +460,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(exc))
 
     try:
-        series_dir, mrs_dir = validate_series(root, series)
+        series_dir, mrs_dir, sdk_dir = validate_series(root, series)
         examples = discover_examples(root)
     except ValueError as exc:
         parser.error(str(exc))
@@ -480,19 +518,6 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    # --- 工程名重复提示 ---
-    names: dict[str, list[str]] = {}
-    for group, name, _, project_name in planned:
-        names.setdefault(project_name, []).append(f"{group}/{name}")
-    for project_name, owners in sorted(names.items()):
-        if len(owners) > 1:
-            print(
-                f"[警告] 工程名 '{project_name}' 重复：{'、'.join(owners)}；"
-                "同一 MRS 工作区不能同时导入同名工程，"
-                "可使用 --name-format \"{group}_{name}\"",
-                file=sys.stderr,
-            )
-
     # --- 目标冲突检查 ---
     conflicts = [
         target
@@ -506,20 +531,35 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {display_path(target, Path.cwd().resolve())}", file=sys.stderr)
         return 1
 
-    # --- MRS 模板 SDK 链接提示 ---
-    sdk_root = output.parent.parent / "SRC"
-    if not args.quiet and not sdk_root.is_dir():
-        print(
-            f"[提示] 未找到 MRS 模板链接的 SDK 目录：{sdk_root}\n"
-            "       .project 会把 Core/Debug/Ld/Peripheral/Startup 链接到 "
-            "PARENT-4-PROJECT_LOC/SRC，工程可能无法直接编译",
-            file=sys.stderr,
-        )
+    # --- SRC 目录冲突检查 ---
+    src_root = mrs_src_root(output)
+    src_conflict = src_root.exists() and (
+        not src_root.is_dir() or any(src_root.iterdir())
+    )
+    if src_conflict and not args.force:
+        print("错误：SRC 目录已存在且非空（使用 --force 覆盖）：",
+              file=sys.stderr)
+        print(f"  {display_path(src_root, Path.cwd().resolve())}", file=sys.stderr)
+        return 1
 
     # --- 生成 ---
     generated = 0
     errors = 0
     base = Path.cwd().resolve()
+    sdk_relative = display_path(sdk_dir, root)
+    src_relative = display_path(src_root, base)
+
+    if args.dry_run:
+        if not args.quiet:
+            print(f"[预览] {src_relative}（芯片 SDK：{sdk_relative}）")
+    else:
+        try:
+            generate_src(sdk_dir, src_root)
+        except OSError as exc:
+            print(f"[错误] {src_relative}：{exc}", file=sys.stderr)
+            return 1
+        if not args.quiet:
+            print(f"[生成] {src_relative}（芯片 SDK：{sdk_relative}）")
 
     for group, name, target, project_name in planned:
         relative = display_path(target, base)

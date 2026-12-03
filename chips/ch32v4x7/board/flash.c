@@ -18,7 +18,7 @@
 #include "flash.h"
 
 /* @define */
-#define FLASH_START_SECTOR 80
+#define FLASH_START_SECTOR 8
 
 void flash_init()
 {

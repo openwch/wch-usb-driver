@@ -24,7 +24,7 @@ extern "C" {
 
 /* @define */
 #define FLASH_SECTOR_SIZE  4096
-#define FLASH_SECTOR_COUNT 64
+#define FLASH_SECTOR_COUNT 120
 
 /* @function declarations */
 void flash_init();

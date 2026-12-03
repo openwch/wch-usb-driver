@@ -306,6 +306,7 @@ static void dfu_run_task(dfuh_handle_t *dfu)
         break;
 
     case OPS_CODE_READ:
+    {
         usb_setup_t *request = &dfu->dev->ctrl_setup;
         request->bmRequestType = USB_SET_REQ(USB_DIR_IN, USB_REQ_TYPE_CLASS, USB_REQ_RCPT_INTERFACE);
         request->bRequest = DFU_REQUEST_UPLOAD;
@@ -314,6 +315,7 @@ static void dfu_run_task(dfuh_handle_t *dfu)
         request->wLength = USB_MIN(dfu->len, dfu->func_desc->wTransferSize);
         usbh_ctrl_xfer(dfu->dev, dfu, request, dfu->buf, CTRL_XFER_TIMEOUT, run_ctrl_xfer_cb);
         return;
+    }
 
     case OPS_CODE_MANIFEST:
         if (dfu->state == DFU_STATE_DFU_IDLE || dfu->state == DFU_STATE_DFU_DNLOAD_IDLE)

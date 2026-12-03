@@ -48,7 +48,6 @@ CFLAGS += \
 	-Wunused \
 	-Wuninitialized \
 	-g \
-	-gdwarf-4 \
 	-std=gnu11 \
 	$(addprefix -I,$(INCLUDES)) \
 	$(addprefix -L,$(LIB_DIR)) \

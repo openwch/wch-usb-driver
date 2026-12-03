@@ -9,6 +9,26 @@
      - 芯片
      - USB 控制器（索引）
      - 数量
+   * - ch32h417
+     - ch32h415reu6
+     - USBFS（0）、USBHS（1）
+     - 2
+   * - ch32h417
+     - ch32h416rdu6
+     - USBFS（0）、USBHS（1）
+     - 2
+   * - ch32h417
+     - ch32h417meu6
+     - USBFS（0）、USBHS（1）
+     - 2
+   * - ch32h417
+     - ch32h417qeu6
+     - USBFS（0）、USBHS（1）
+     - 2
+   * - ch32h417
+     - ch32h417weu6
+     - USBFS（0）、USBHS（1）
+     - 2
    * - ch32l103
      - ch32l103c8t6
      - USBFS（0）
@@ -196,6 +216,22 @@
    * - ch32v205
      - ch32v203cct6
      - USBFS（0）
+     - 1
+   * - ch32x3x5
+     - ch32x305rct6
+     - USBHS（0）
+     - 1
+   * - ch32x3x5
+     - ch32x315ccu6
+     - USBHS（0）
+     - 1
+   * - ch32x3x5
+     - ch32x315mcu6
+     - USBHS（0）
+     - 1
+   * - ch32x3x5
+     - ch32x315wcu6
+     - USBHS（0）
      - 1
 
 USB 控制器

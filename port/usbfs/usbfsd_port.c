@@ -96,7 +96,9 @@ static bool endp_open(usbd_handle_t *h, usb_endp_t endp, usb_endp_type_t type, u
     uint8_t **in_ptr = &port_ctx->dma_buf_ptrs[USB_DIR_IN][num];
     uint8_t **out_ptr = &port_ctx->dma_buf_ptrs[USB_DIR_OUT][num];
 
-    port_ctx->xfer_ctxs[dir ? USB_DIR_IN : USB_DIR_OUT][num].mps = mps;
+    usbfs_xfer_ctx_t *xfer_ctx = &port_ctx->xfer_ctxs[dir ? USB_DIR_IN : USB_DIR_OUT][num];
+    xfer_ctx->type = type;
+    xfer_ctx->mps = mps;
 
     if (dir)
     {
@@ -266,11 +268,13 @@ static bool endp_transfer(usbd_handle_t *h, usb_endp_t endp, void *buf, size_t l
         size_t xfer_len = USB_MIN(len, xfer_ctx->mps);
         memcpy(port_ctx->dma_buf_ptrs[USB_DIR_IN][num], buf, xfer_len);
         ENDP_TX_LEN(num) = xfer_len;
-        ENDP_TX_CTRL(num) = (ENDP_TX_CTRL(num) & ~USBFS_UEP_T_RES_MASK) | USBFS_UEP_T_RES_ACK;
+        ENDP_TX_CTRL(num) = (ENDP_TX_CTRL(num) & ~USBFS_UEP_T_RES_MASK) |
+                            (xfer_ctx->type == USB_ENDP_TYPE_ISOC ? USBFS_UEP_T_RES_NONE : USBFS_UEP_T_RES_ACK);
     }
     else
     {
-        ENDP_RX_CTRL(num) = (ENDP_RX_CTRL(num) & ~USBFS_UEP_R_RES_MASK) | USBFS_UEP_R_RES_ACK;
+        ENDP_RX_CTRL(num) = (ENDP_RX_CTRL(num) & ~USBFS_UEP_R_RES_MASK) |
+                            (xfer_ctx->type == USB_ENDP_TYPE_ISOC ? USBFS_UEP_R_RES_NONE : USBFS_UEP_R_RES_ACK);
     }
     return true;
 }

@@ -373,6 +373,7 @@ typedef struct
 
 typedef struct
 {
+    uint8_t type;
     uint16_t mps;
     void *xfer_buf;
     size_t xfer_len;

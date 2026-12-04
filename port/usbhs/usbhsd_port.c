@@ -327,12 +327,9 @@ void usbhsd_event_handle(usbd_handle_t *h)
         /* Setup packet transfer complete */
         if (num == 0 && !dir && (ENDP_RX_CTRL(0) & USBHS_UEP_R_SETUP_IS))
         {
-            /* Clear the transfer complete flag */
-            ENDP_RX_CTRL(0) &= ~USBHS_UEP_R_DONE;
-
-            /* Reset Control Endpoint Toggle */
-            ENDP_TX_CTRL(0) = (ENDP_TX_CTRL(0) & ~USBHS_UEP_T_TOG_MASK) | USBHS_UEP_T_TOG_DATA1 | USBHS_UEP_T_RES_NAK;
-            ENDP_RX_CTRL(0) = (ENDP_RX_CTRL(0) & ~USBHS_UEP_R_TOG_MASK) | USBHS_UEP_R_TOG_DATA1 | USBHS_UEP_R_RES_NAK;
+            /* Clear the transfer complete flag and reset Control Endpoint Toggle */
+            ENDP_TX_CTRL(0) = USBHS_UEP_T_TOG_DATA1 | USBHS_UEP_T_RES_NAK;
+            ENDP_RX_CTRL(0) = USBHS_UEP_R_TOG_DATA1 | USBHS_UEP_R_RES_NAK;
 
             /* Copy the setup packet from the endpoint 0 buffer to the setup structure */
             memcpy(&h->setup, port_ctx->endp0_dma_buf, sizeof(usb_setup_t));

@@ -1,7 +1,7 @@
 芯片支持
 ============================
 
-本协议栈支持以下沁恒（WCH）RISC-V 芯片，芯片与 USB 控制器的对应关系如下。
+本协议栈支持以下沁恒（WCH）RISC-V 与 ARM Cortex-M3 芯片，芯片与 USB 控制器的对应关系如下。
 
 .. list-table::
 
@@ -9,6 +9,38 @@
      - 芯片
      - USB 控制器（索引）
      - 数量
+   * - ch32f20x
+     - ch32f203c6t6
+     - USBFS（0）
+     - 1
+   * - ch32f20x
+     - ch32f203c8t6
+     - USBFS（0）
+     - 1
+   * - ch32f20x
+     - ch32f203c8u6
+     - USBFS（0）
+     - 1
+   * - ch32f20x
+     - ch32f203k8t6
+     - USBFS（0）
+     - 1
+   * - ch32f20x
+     - ch32f205rbt6
+     - USBFS（0）
+     - 1
+   * - ch32f20x
+     - ch32f207vct6
+     - USBFS（0）
+     - 1
+   * - ch32f20x
+     - ch32f208rbt6
+     - USBFS（0）
+     - 1
+   * - ch32f20x
+     - ch32f208wbu6
+     - USBFS（0）
+     - 1
    * - ch32h417
      - ch32h415reu6
      - USBFS（0）、USBHS（1）

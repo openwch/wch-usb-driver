@@ -1,6 +1,6 @@
 # wch-usb-driver
 
-本项目是面向沁恒（WCH）微控制器的轻量级 USB 协议栈，提供统一的设备（Device）与主机（Host）驱动框架。
+本项目是面向沁恒（WCH）RISC-V 与 ARM Cortex-M3 微控制器的轻量级 USB 协议栈，提供统一的设备（Device）与主机（Host）驱动框架。
 
 ## 软件架构
 
@@ -16,6 +16,7 @@
 
 | 系列 | 芯片 | IP（索引） |
 | --- | --- | --- |
+| ch32f20x | ch32f203c6t6 / ch32f203c8t6 / ch32f203c8u6 / ch32f203k8t6 / ch32f205rbt6 / ch32f207vct6 / ch32f208rbt6 / ch32f208wbu6 | usbfs (0) |
 | ch32h417 | ch32h415reu6 / ch32h416rdu6 / ch32h417meu6 / ch32h417qeu6 / ch32h417weu6 | usbfs (0) / usbhs (1) |
 | ch32l103 | ch32l103c8t6 / ch32l103f8p6 / ch32l103f8u6 / ch32l103g8r6 / ch32l103k8u6 / ch32l103k8u7 / ch32m103g8r6 | usbfs (0) |
 | ch32v4x7 | ch32v407ret6 / ch32v407vet6 / ch32v407weu6 / ch32v467ret6 / ch32v467vet6 / ch32v467weu6 | usbhs1 (0) / usbhs2 (1) |

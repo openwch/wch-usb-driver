@@ -35,6 +35,7 @@
 #include "class/uac/uac.h"
 #include "class/msc/msc.h"
 #include "class/dfu/dfu.h"
+#include "class/uvc/uvc.h"
 
 /* USB device class driver includes */
 #include "class/hid/hidd.h"
@@ -43,6 +44,7 @@
 #include "class/uac/uacd.h"
 #include "class/msc/mscd.h"
 #include "class/dfu/dfud.h"
+#include "class/uvc/uvcd.h"
 
 /* USB host class driver includes */
 #include "class/hub/hubh.h"
@@ -52,6 +54,7 @@
 #include "class/uac/uach.h"
 #include "class/msc/msch.h"
 #include "class/dfu/dfuh.h"
+// #include "class/uvc/uvch.h"
 
 #ifdef __cplusplus
 extern "C" {

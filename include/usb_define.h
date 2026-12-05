@@ -25,6 +25,7 @@ extern "C" {
 /* @define */
 #define USB_MIN(a, b)                   ((a) < (b) ? (a) : (b))
 #define USB_MAX(a, b)                   ((a) > (b) ? (a) : (b))
+#define USB_LIMIT(val, min, max)        (USB_MIN(USB_MAX((val), (min)), (max)))
 
 #define USB_ENDP_DIR(endp)              ((endp) & 0x80)
 #define USB_ENDP_NUM(endp)              ((endp) & 0x0F)

@@ -20,6 +20,14 @@
 extern "C" {
 #endif
 
+/* @define */
+#define UVC_SUPPORT_GET_REQUEST 0x01
+#define UVC_SUPPORT_SET_REQUEST 0x02
+
+#define UVC_FRAMING_INFO_FID    0x01
+#define UVC_FRAMING_INFO_EOF    0x02
+#define UVC_FRAMING_INFO_EOS    0x04
+
 /* @enum */
 typedef enum
 {
@@ -120,6 +128,19 @@ typedef enum
     UVC_REQ_GET_RES_ALL = 0x94,
     UVC_REQ_GET_DEF_ALL = 0x97,
 } uvc_request_t;
+
+typedef enum
+{
+    UVC_VS_REQ_PROBE_CONTROL = 0x01,
+    UVC_VS_REQ_COMMIT_CONTROL = 0x02,
+    UVC_VS_REQ_STILL_PROBE_CONTROL = 0x03,
+    UVC_VS_REQ_STILL_COMMIT_CONTROL = 0x04,
+    UVC_VS_REQ_STILL_IMAGE_TRIGGER_CONTROL = 0x05,
+    UVC_VS_REQ_STREAM_ERROR_CODE_CONTROL = 0x06,
+    UVC_VS_REQ_GENERATE_KEY_FRAME_CONTROL = 0x07,
+    UVC_VS_REQ_UPDATE_FRAME_SEGMENT_CONTROL = 0x08,
+    UVC_VS_REQ_SYNC_DELAY_CONTROL = 0x09,
+} uvc_vs_req_selector_t;
 
 /* @struct */
 typedef struct __attribute__((packed))
@@ -231,6 +252,14 @@ typedef struct __attribute__((packed))
     uint8_t bLength;
     uint8_t bDescriptorType;
     uint8_t bDescriptorSubType;
+    uint16_t wMaxTransferSize;
+} uvc_desc_vc_interrupt_endpoint_t;
+
+typedef struct __attribute__((packed))
+{
+    uint8_t bLength;
+    uint8_t bDescriptorType;
+    uint8_t bDescriptorSubType;
     uint8_t bNumFormats;
     uint16_t wTotalLength;
     uint8_t bEndpointAddress;
@@ -267,7 +296,7 @@ typedef struct __attribute__((packed))
     // uint16_t wHeight[];
     uint8_t bNumCompressionPatterns;
     // uint8_t bCompressionPatterns[];
-} uvc_desc_still_image_frame_t;
+} uvc_desc_vs_still_image_frame_t;
 
 typedef struct __attribute__((packed))
 {
@@ -277,7 +306,33 @@ typedef struct __attribute__((packed))
     uint8_t bColorPrimaries;
     uint8_t bTransferCharacteristics;
     uint8_t bMatrixCoefficients;
-} uvc_desc_color_matching_t;
+} uvc_desc_vs_color_matching_t;
+
+typedef struct __attribute__((packed))
+{
+    uint16_t bmHint;
+    uint8_t bFormatIndex;
+    uint8_t bFrameIndex;
+    uint32_t dwFrameInterval;
+    uint16_t wKeyFrameRate;
+    uint16_t wPFrameRate;
+    uint16_t wCompQuality;
+    uint16_t wCompWindowSize;
+    uint16_t wDelay;
+    uint32_t dwMaxVideoFrameSize;
+    uint32_t dwMaxPayloadTransferSize;
+    uint32_t dwClockFrequency;
+    uint8_t bmFramingInfo;
+    uint8_t bPreferedVersion;
+    uint8_t bMinVersion;
+    uint8_t bMaxVersion;
+    uint8_t bUsage;
+    uint8_t bBitDepthLuma;
+    uint8_t bmSettings;
+    uint8_t bMaxNumberOfRefFramesPlus1;
+    uint16_t bmRateControlModes;
+    uint8_t bmLayoutPerStream[8];
+} uvc_video_probe_and_commit_params_t;
 
 #ifdef __cplusplus
 }

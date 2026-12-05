@@ -234,9 +234,7 @@ int main(void)
     assert(usbd_register_event_callback(usbd_handle, USBD_EVENT_ENUM_COMPLETED, enum_completed_event_cb));
     assert(usbd_drv_open(usbd_handle, USB_SPEED_FULL, false, get_stand_desc_cb));
 
-    while (1)
-    {
-    }
+    while (1);
 
     return 0;
 }

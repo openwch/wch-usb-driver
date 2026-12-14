@@ -1091,6 +1091,298 @@ UAC 设备类驱动实现 USB 音频类（Audio Class）1.0 的控制请求处�
       * - ``false``
         - 请求提交失败。
 
+UVC类驱动
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+UVC 设备类驱动实现 USB 视频类（Video Class）的控制请求分发与视频流端点收发。应用需填写 ``uvcd_handle_t`` 后调用 ``uvcd_drv_open()``，并通过 ``uvcd_drv_stream_interface_append()``、``uvcd_drv_stream_endpoint_append()`` 为视频流接口和端点补充注册控制请求回调。
+
+驱动不解析视频描述符，也不主动打开视频流端点。应用通常在 ``set_itf_cb`` 中根据备用设置打开或关闭流端点，并启动视频数据的异步写入；VideoControl 实体控制请求与 VideoStreaming 的 probe / commit 请求由应用提供的 ``SET_*`` / ``GET_*`` 回调处理。
+
+.. c:struct:: uvcd_handle_t
+
+   UVC 设备类驱动句柄。各成员由应用在调用 ``uvcd_drv_open()`` 前填写。
+
+   .. list-table::
+
+      * - 成员
+        - 类型
+        - 必选
+        - 说明
+      * - ``usbd_handle``
+        - ``usbd_handle_t *``
+        - 是
+        - 关联的设备核心驱动句柄。
+      * - ``ctrl_itf_num``
+        - ``uint8_t``
+        - 是
+        - 视频控制（VideoControl）接口号。
+      * - ``temp_buf``
+        - ``uint8_t[64]``
+        - —
+        - 类请求数据阶段使用的临时缓冲区，驱动内部使用。
+      * - ``set_itf_cb``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t)``
+        - 否
+        - ``SET_INTERFACE`` 请求处理回调，参数为接口号和新的备用设置。
+      * - ``get_itf_cb``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t *)``
+        - 否
+        - ``GET_INTERFACE`` 请求处理回调，参数为接口号和用于返回当前备用设置的指针。
+      * - ``set_cur_cb``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void *, size_t)``
+        - 否
+        - ``SET_CUR`` 类请求状态阶段回调，``buf`` 为数据阶段收到的数据。
+      * - ``set_cur_all``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void *, size_t)``
+        - 否
+        - ``SET_CUR_ALL`` 类请求状态阶段回调。
+      * - ``get_cur_cb``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - 否
+        - ``GET_CUR`` 类请求建立阶段回调。
+      * - ``get_min_cb``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - 否
+        - ``GET_MIN`` 类请求建立阶段回调。
+      * - ``get_max_cb``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - 否
+        - ``GET_MAX`` 类请求建立阶段回调。
+      * - ``get_res_cb``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - 否
+        - ``GET_RES`` 类请求建立阶段回调。
+      * - ``get_len_cb``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - 否
+        - ``GET_LEN`` 类请求建立阶段回调。
+      * - ``get_info_cb``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - 否
+        - ``GET_INFO`` 类请求建立阶段回调。
+      * - ``get_def_cb``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - 否
+        - ``GET_DEF`` 类请求建立阶段回调。
+      * - ``get_cur_all``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - 否
+        - ``GET_CUR_ALL`` 类请求建立阶段回调。
+      * - ``get_min_all``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - 否
+        - ``GET_MIN_ALL`` 类请求建立阶段回调。
+      * - ``get_max_all``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - 否
+        - ``GET_MAX_ALL`` 类请求建立阶段回调。
+      * - ``get_res_all``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - 否
+        - ``GET_RES_ALL`` 类请求建立阶段回调。
+      * - ``get_def_all``
+        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - 否
+        - ``GET_DEF_ALL`` 类请求建立阶段回调。
+      * - ``read_comp_cb``
+        - ``void (*)(struct uvcd_handle *, usb_endp_t, void *, size_t)``
+        - 否
+        - OUT 流端点接收完成回调，``endp`` 为端点地址。
+      * - ``write_comp_cb``
+        - ``void (*)(struct uvcd_handle *, usb_endp_t, const void *, size_t)``
+        - 否
+        - IN 流端点发送完成回调，``endp`` 为端点地址。
+
+   ``SET_*`` / ``GET_*`` 回调的 ``rcpt`` 为请求接收方（``USB_REQ_RCPT_INTERFACE`` 或 ``USB_REQ_RCPT_ENDPOINT``）；``id_ep`` 在接收方为接口时是实体 ID（``wIndex`` 高字节），为端点时是端点地址（``wIndex`` 低字节）；``value`` 为 ``wValue``。``SET_*`` 回调的 ``buf`` 和 ``len`` 为数据阶段实际收到的数据及其长度，数据经 ``temp_buf`` 中转，单次请求最多 64 字节；``GET_*`` 回调需将响应数据指针和长度分别写入 ``*buf``、``*len``，否则驱动将以 STALL 结束请求。
+
+.. c:function:: bool uvcd_drv_open(uvcd_handle_t *uvcd)
+
+   打开 UVC 设备类驱动。驱动为 ``ctrl_itf_num`` 对应的视频控制接口注册控制请求回调，不打开任何端点。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``uvcd``
+        - ``uvcd_handle_t *``
+        - UVC 类驱动句柄。``usbd_handle`` 和 ``ctrl_itf_num`` 必须有效。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 打开成功。
+      * - ``false``
+        - 参数非法或回调注册失败。
+
+.. c:function:: bool uvcd_drv_stream_interface_append(uvcd_handle_t *uvcd, uint8_t itf_num)
+
+   为视频流接口注册控制请求回调，使该接口的 ``GET_INTERFACE`` / ``SET_INTERFACE`` 请求也由应用处理。应用通常为每个 VideoStreaming 接口调用一次，以便在主机切换备用设置时打开或关闭数据端点。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``uvcd``
+        - ``uvcd_handle_t *``
+        - UVC 类驱动句柄。
+      * - ``itf_num``
+        - ``uint8_t``
+        - 视频流接口号。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注册成功。
+      * - ``false``
+        - 参数非法或注册失败。
+
+.. c:function:: bool uvcd_drv_stream_endpoint_append(uvcd_handle_t *uvcd, const usb_desc_endpoint_t *desc)
+
+   为视频流端点注册类请求回调，用于处理以端点为接收方的类请求。驱动使用 ``desc->bEndpointAddress`` 匹配请求 ``wIndex`` 的低字节。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``uvcd``
+        - ``uvcd_handle_t *``
+        - UVC 类驱动句柄。
+      * - ``desc``
+        - ``const usb_desc_endpoint_t *``
+        - 视频流端点描述符，驱动使用其中的 ``bEndpointAddress``。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注册成功。
+      * - ``false``
+        - 参数非法或注册失败。
+
+.. c:function:: bool uvcd_drv_open_stream_endpoint(uvcd_handle_t *uvcd, const usb_desc_endpoint_t *desc)
+
+   打开视频流端点。端点为 IN 方向时发送完成回调为 ``write_comp_cb``，为 OUT 方向时接收完成回调为 ``read_comp_cb``。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``uvcd``
+        - ``uvcd_handle_t *``
+        - UVC 类驱动句柄。
+      * - ``desc``
+        - ``const usb_desc_endpoint_t *``
+        - 待打开的视频流端点描述符。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 打开成功。
+      * - ``false``
+        - 参数非法或端点打开失败。
+
+.. c:function:: bool uvcd_drv_close_stream_endpoint(uvcd_handle_t *uvcd, const usb_desc_endpoint_t *desc)
+
+   关闭视频流端点。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``uvcd``
+        - ``uvcd_handle_t *``
+        - UVC 类驱动句柄。
+      * - ``desc``
+        - ``const usb_desc_endpoint_t *``
+        - 视频流端点描述符。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 关闭成功。
+      * - ``false``
+        - 参数非法或端点关闭失败。
+
+.. c:function:: bool uvcd_drv_read(uvcd_handle_t *uvcd, const usb_desc_endpoint_t *desc, void *buf, size_t len)
+
+   从 OUT 视频流端点发起一次异步读取，接收主机发来的视频数据。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``uvcd``
+        - ``uvcd_handle_t *``
+        - UVC 类驱动句柄。
+      * - ``desc``
+        - ``const usb_desc_endpoint_t *``
+        - 视频流端点描述符。
+      * - ``buf``
+        - ``void *``
+        - 接收数据的缓冲区。
+      * - ``len``
+        - ``size_t``
+        - 期望读取的最大字节数。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 请求提交失败。
+
+   读取完成后驱动调用 ``read_comp_cb`` 通知应用。回调在 USB 中断上下文中执行。
+
+.. c:function:: bool uvcd_drv_write(uvcd_handle_t *uvcd, const usb_desc_endpoint_t *desc, const void *buf, size_t len)
+
+   向 IN 视频流端点发起一次异步写入，向主机发送视频帧数据。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``uvcd``
+        - ``uvcd_handle_t *``
+        - UVC 类驱动句柄。
+      * - ``desc``
+        - ``const usb_desc_endpoint_t *``
+        - 视频流端点描述符。
+      * - ``buf``
+        - ``const void *``
+        - 待发送数据的缓冲区。
+      * - ``len``
+        - ``size_t``
+        - 待发送的字节数。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 请求提交失败。
+
+   发送完成后驱动调用 ``write_comp_cb`` 通知应用。回调在 USB 中断上下文中执行，应用可在回调中继续调用本接口，实现视频数据的连续发送。
+
    发送完成后驱动调用 ``write_comp_cb`` 通知应用。回调在 USB 中断上下文中执行。
 
 MSC类驱动
@@ -2899,6 +3191,364 @@ UAC 主机类驱动实现 USB 音频类设备的主机端，完成音频控制�
         - 请求已提交。
       * - ``false``
         - 参数非法、流未打开（备用设置为 0）、流方向不是播放、同一流有控制请求在处理或端点忙。
+
+UVC类驱动
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+UVC 主机类驱动实现 USB 视频类设备的主机端，完成视频控制接口和视频流接口的枚举与解析，并提供视频流的异步打开、关闭和数据采集。典型使用流程如下：
+
+1. 调用 ``uvch_drv_open()`` 注册类驱动；
+2. 在主循环中调用 ``uvch_drv_task()`` 和 ``usbh_drv_task()``；
+3. 通过 ``uvch_get_count()`` / ``uvch_get_handle()`` 获取已枚举的 UVC 实例；
+4. 通过 ``uvch_get_stream_count()`` / ``uvch_get_stream_handle()`` 遍历视频流接口，调用 ``uvch_stream_get_info()`` 查询流的当前状态，调用 ``uvch_stream_get_alt_info()`` 遍历各备用设置的端点信息；
+5. 调用 ``uvch_stream_set_alt_setting()`` 切换到选中的备用设置；
+6. 流就绪后调用 ``uvch_stream_capture()`` 按包采集视频数据；关闭流时将备用设置切换回 0。
+
+驱动按接口类 ``USB_CLASS_VIDEO`` 和子类 ``UVC_SUBCLASS_VIDEO_CONTROL`` 匹配设备，支持全速和高速设备（不支持低速），仅支持 UVC 1.5（``bcdUVC`` 为 ``0x0150``）。绑定设备时驱动解析并校验 VideoControl 拓扑与各视频流接口的描述符：VideoControl 接口必须提供 VC 头描述符，且其中列出的每个视频流接口必须提供无端点的备用设置 0；非零备用设置必须包含一个数据端点，该端点必须为 IN 的等时或批量端点，地址与 VS 输入头描述符的 ``bEndpointAddress`` 一致；VS 输入头描述符的 ``bTerminalLink`` 必须引用 USB Streaming 输出端子；流接口需至少包含一个不受压缩或 MJPEG 格式描述符。未提供可用格式的流接口会被跳过，没有任何可用流接口时放弃绑定。
+
+驱动支持的 VideoControl 拓扑为：输出端子沿 ``bSourceID`` 递归追溯，中间可经过选择单元、处理单元、扩展单元和编码单元。递归的终点必须是相机输入端子描述符（``uvc_desc_vc_camera_terminal_t``，长度为 18 字节），驱动不校验其 ``wTerminalType``。拓扑校验失败时放弃绑定。
+
+绑定完成后，驱动在任务中依次将各视频流接口切换到备用设置 0，此后实例才可通过 ``uvch_get_count()`` / ``uvch_get_handle()`` 获取；枚举控制传输失败时自动解除绑定。
+
+.. note::
+
+   切换备用设置为异步操作：接口调用仅提交请求，由 ``uvch_drv_task()`` 推进，完成时在主机任务上下文中调用回调。同一视频流同一时间只允许一个控制请求，请求处理期间再次调用 ``uvch_stream_set_alt_setting()`` 或 ``uvch_stream_capture()`` 会返回 ``false``。
+
+.. c:type:: uvch_handle_t
+
+   UVC 主机实例句柄，类型不透明。由类驱动在设备枚举完成后创建，应用通过 ``uvch_get_handle()`` 获取。
+
+.. c:type:: uvch_stream_handle_t
+
+   视频流接口句柄，类型不透明。由类驱动在绑定设备时创建，应用通过 ``uvch_get_stream_handle()`` 获取；对应 UVC 实例解除绑定后该句柄失效。
+
+.. c:struct:: uvch_stream_info_t
+
+   视频流接口的当前信息，由 ``uvch_stream_get_info()`` 填充。
+
+   .. list-table::
+
+      * - 成员
+        - 类型
+        - 说明
+      * - ``itf_num``
+        - ``uint8_t``
+        - 视频流接口号。
+      * - ``terminal_link``
+        - ``uint8_t``
+        - 流关联的 USB Streaming 输出端子 ID。
+      * - ``alt_count``
+        - ``uint8_t``
+        - 可用的非零备用设置数量，受 ``UVCH_MAX_STREAM_ALT_SETTING_COUNT`` 限制，也是 ``uvch_stream_get_alt_info()`` 的索引上限。
+      * - ``cur_alt``
+        - ``uint8_t``
+        - 当前生效的备用设置；为 0 表示流处于空闲（零带宽）状态。
+
+.. c:struct:: uvch_stream_alt_info_t
+
+   视频流接口某个非零备用设置的详细信息，由 ``uvch_stream_get_alt_info()`` 填充。
+
+   .. list-table::
+
+      * - 成员
+        - 类型
+        - 说明
+      * - ``alt_setting``
+        - ``uint8_t``
+        - 该备用设置的 ``bAlternateSetting``，用于调用 ``uvch_stream_set_alt_setting()``。
+      * - ``endp_addr``
+        - ``uint8_t``
+        - 视频数据端点的地址。
+      * - ``endp_type``
+        - ``uint8_t``
+        - 数据端点的传输类型，取值为 ``USB_ENDP_TYPE_ISOC`` 或 ``USB_ENDP_TYPE_BULK``。
+      * - ``interval``
+        - ``uint8_t``
+        - 数据端点的 ``bInterval``。
+      * - ``max_packet_size``
+        - ``uint16_t``
+        - 数据端点的最大包长，取自 ``wMaxPacketSize``。
+
+.. c:type:: uvch_stream_ctrl_cb
+
+   流控制完成回调函数类型，切换备用设置完成后调用，在主机任务上下文中执行。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``stream``
+        - ``uvch_stream_handle_t *``
+        - 视频流接口句柄。
+      * - ``rst``
+        - ``bool``
+        - 为 ``true`` 表示请求成功完成。
+
+.. c:type:: uvch_stream_xfer_cb
+
+   流数据包传输完成回调函数类型，仅在传输成功时调用，在主机任务上下文中执行。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``stream``
+        - ``uvch_stream_handle_t *``
+        - 视频流接口句柄。
+      * - ``buf``
+        - ``void *``
+        - 本次传输使用的缓冲区。
+      * - ``len``
+        - ``size_t``
+        - 本次传输的字节数。
+
+.. c:function:: void uvch_drv_task(void)
+
+   UVC 类驱动任务处理函数，处理视频流接口的初始切换和备用设置切换。应用需在主循环中周期性调用。该函数无参数、无返回值。
+
+.. c:function:: bool uvch_drv_open(usbh_handle_t *h)
+
+   向主机注册 UVC 类驱动。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``h``
+        - ``usbh_handle_t *``
+        - 主机驱动句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注册成功。
+      * - ``false``
+        - 注册失败。
+
+.. c:function:: bool uvch_drv_close(usbh_handle_t *h)
+
+   注销 UVC 类驱动。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``h``
+        - ``usbh_handle_t *``
+        - 主机驱动句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注销成功。
+      * - ``false``
+        - 注销失败。
+
+.. c:function:: size_t uvch_get_count(void)
+
+   获取已完成枚举的 UVC 实例数量。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 数量
+        - 已完成枚举的 UVC 实例数量。
+      * - ``0``
+        - 未连接设备。
+
+.. c:function:: uvch_handle_t *uvch_get_handle(size_t index)
+
+   按索引获取 UVC 实例句柄。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``index``
+        - ``size_t``
+        - 实例索引，从 0 开始。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 实例句柄
+        - 索引有效时返回对应的 ``uvch_handle_t *``。
+      * - ``NULL``
+        - 索引无效。
+
+.. c:function:: size_t uvch_get_stream_count(uvch_handle_t *uvc)
+
+   获取 UVC 实例中可用的视频流接口数量。缺少受支持格式的视频流接口已被驱动在绑定阶段跳过，不计入其中。数量受 ``UVCH_MAX_STREAM_ITF_COUNT`` 限制。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``uvc``
+        - ``uvch_handle_t *``
+        - UVC 实例句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 数量
+        - 可用的视频流接口数量。
+      * - ``0``
+        - 句柄为空或实例尚未完成枚举。
+
+.. c:function:: uvch_stream_handle_t *uvch_get_stream_handle(uvch_handle_t *uvc, size_t index)
+
+   按索引获取视频流接口句柄。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``uvc``
+        - ``uvch_handle_t *``
+        - UVC 实例句柄。
+      * - ``index``
+        - ``size_t``
+        - 视频流接口索引，从 0 开始，应小于 ``uvch_get_stream_count()`` 的返回值。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 句柄
+        - 索引有效时返回对应的 ``uvch_stream_handle_t *``。
+      * - ``NULL``
+        - 句柄为空、实例尚未完成枚举或索引无效。
+
+.. c:function:: bool uvch_stream_get_info(uvch_stream_handle_t *stream, uvch_stream_info_t *info)
+
+   获取视频流接口的当前信息，包括当前生效的备用设置。驱动先清空 ``info`` 再填充；应用可通过 ``cur_alt`` 是否为 0 判断流是否已打开。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``stream``
+        - ``uvch_stream_handle_t *``
+        - 视频流接口句柄。
+      * - ``info``
+        - ``uvch_stream_info_t *``
+        - 用于接收视频流信息的结构体。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 获取成功。
+      * - ``false``
+        - 参数为空。
+
+.. c:function:: bool uvch_stream_get_alt_info(uvch_stream_handle_t *stream, size_t index, uvch_stream_alt_info_t *info)
+
+   获取视频流接口某个非零备用设置的详细信息。``index`` 的有效范围为 ``[0, uvch_stream_info_t.alt_count)``，信息由驱动从设备描述符解析得到，切换备用设置后保持不变。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``stream``
+        - ``uvch_stream_handle_t *``
+        - 视频流接口句柄。
+      * - ``index``
+        - ``size_t``
+        - 备用设置索引，从 0 开始。
+      * - ``info``
+        - ``uvch_stream_alt_info_t *``
+        - 用于接收备用设置信息的结构体。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 获取成功。
+      * - ``false``
+        - 参数为空或索引超出 ``alt_count``。
+
+.. c:function:: bool uvch_stream_set_alt_setting(uvch_stream_handle_t *stream, uint8_t alt_setting, uvch_stream_ctrl_cb cb)
+
+   请求切换视频流接口的备用设置。``alt_setting`` 为 0 时关闭流，为非零时切换到对应备用设置并在切换成功后打开数据端点。该函数仅提交请求，实际的 ``SET_INTERFACE`` 请求由 ``uvch_drv_task()`` 异步发送，完成后调用 ``cb``。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``stream``
+        - ``uvch_stream_handle_t *``
+        - 视频流接口句柄。
+      * - ``alt_setting``
+        - ``uint8_t``
+        - 目标备用设置，取值为 0 或 ``uvch_stream_alt_info_t.alt_setting``。
+      * - ``cb``
+        - ``uvch_stream_ctrl_cb``
+        - 完成回调，可为 ``NULL``。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求已提交。
+      * - ``false``
+        - 句柄为空、备用设置无效或同一流已有控制请求在处理。
+
+   若非零备用设置切换成功但数据端点打开失败，驱动会自动将接口回滚到备用设置 0，并以 ``rst = false`` 调用 ``cb``。切换失败时不会改变当前端点。
+
+.. c:function:: bool uvch_stream_capture(uvch_stream_handle_t *stream, void *buf, size_t size, uvch_stream_xfer_cb cb)
+
+   在当前备用设置的视频流上发起一次数据包读取，接收设备发往主机的视频数据。该函数仅提交请求，接收完成后调用 ``cb``；传输失败时不会调用回调。传输不设置超时。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``stream``
+        - ``uvch_stream_handle_t *``
+        - 视频流接口句柄。
+      * - ``buf``
+        - ``void *``
+        - 接收数据的缓冲区，在操作完成前必须保持有效。
+      * - ``size``
+        - ``size_t``
+        - 缓冲区大小。对于等时端点，不能小于数据端点的最大包长（``uvch_stream_alt_info_t.max_packet_size``）。
+      * - ``cb``
+        - ``uvch_stream_xfer_cb``
+        - 传输完成回调，可为 ``NULL``。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求已提交。
+      * - ``false``
+        - 参数非法、流未打开（备用设置为 0）、同一流有控制请求在处理、缓冲区小于等时端点最大包长或端点忙。
+
+   应用可在 ``cb`` 中再次调用本接口实现连续采集。驱动当前只提供采集接口，用于接收摄像头等视频源发往主机的数据，不提供向设备发送视频数据的接口。
 
    应用可在 ``cb`` 中再次调用本接口实现连续播放。
 

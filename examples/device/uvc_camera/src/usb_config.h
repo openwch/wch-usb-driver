@@ -112,6 +112,13 @@ extern "C" {
 #define DFUH_HANDLE_POOL_SIZE 2
 #endif
 
+/* USB UVC host class driver configuration macros */
+#ifdef USB_CLASS_UVCH_DRIVER_EN
+#define UVCH_HANDLE_POOL_SIZE             2
+#define UVCH_MAX_STREAM_ITF_COUNT         4
+#define UVCH_MAX_STREAM_ALT_SETTING_COUNT 4
+#endif
+
 #ifdef __cplusplus
 }
 #endif

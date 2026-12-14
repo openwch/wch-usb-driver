@@ -2,6 +2,10 @@
 
 本项目是面向沁恒（WCH）RISC-V 与 ARM Cortex-M3 微控制器的轻量级 USB 协议栈，提供统一的设备（Device）与主机（Host）驱动框架。
 
+## 项目文档
+
+在线文档：<https://openwch.github.io/wch-usb-driver>
+
 ## 软件架构
 
 协议栈采用分层设计，自上而下分为应用层、驱动层与接口层：

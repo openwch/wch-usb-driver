@@ -225,19 +225,6 @@ typedef struct __attribute__((packed))
     uint8_t bDescriptorType;
     uint8_t bDescriptorSubType;
     uint8_t bUnitID;
-    uint8_t bSourceID;
-    uint8_t iEncoding;
-    uint8_t bControlSize;
-    uint8_t bmControls[3];
-    uint8_t bmControlsRuntime[3];
-} uvc_desc_vc_encoding_unit_t;
-
-typedef struct __attribute__((packed))
-{
-    uint8_t bLength;
-    uint8_t bDescriptorType;
-    uint8_t bDescriptorSubType;
-    uint8_t bUnitID;
     uint8_t guidExtensionCode[16];
     uint8_t bNumControls;
     uint8_t bNrInPins;
@@ -246,6 +233,19 @@ typedef struct __attribute__((packed))
     // uint8_t bmControls[];
     uint8_t iExtension;
 } uvc_desc_vc_extension_unit_t;
+
+typedef struct __attribute__((packed))
+{
+    uint8_t bLength;
+    uint8_t bDescriptorType;
+    uint8_t bDescriptorSubType;
+    uint8_t bUnitID;
+    uint8_t bSourceID;
+    uint8_t iEncoding;
+    uint8_t bControlSize;
+    uint8_t bmControls[3];
+    uint8_t bmControlsRuntime[3];
+} uvc_desc_vc_encoding_unit_t;
 
 typedef struct __attribute__((packed))
 {

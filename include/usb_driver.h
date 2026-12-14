@@ -54,7 +54,7 @@
 #include "class/uac/uach.h"
 #include "class/msc/msch.h"
 #include "class/dfu/dfuh.h"
-// #include "class/uvc/uvch.h"
+#include "class/uvc/uvch.h"
 
 #ifdef __cplusplus
 extern "C" {

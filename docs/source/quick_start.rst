@@ -6,12 +6,12 @@
 环境准备
 --------------------
 
-编译需要 Make 和 GCC 交叉编译工具链，二者均由 MounRiver Studio 2（MRS2）提供。更多信息请访问 `MounRiver Studio 2 官方网站 <https://www.mounriver.com>`_。将以下目录（按实际安装位置调整）加入系统环境变量 ``Path``：
+编译需要 Make 和 GCC 交叉编译工具链，二者均由 MounRiver Studio（MRS）提供。更多信息请访问 `MounRiver Studio 官方网站 <https://www.mounriver.com>`_。将以下目录（按实际安装位置调整）加入系统环境变量 ``Path``：
 
 .. code-block:: text
 
-   C:\MounRiver\MounRiver_Studio2\resources\app\resources\win32\others\Build_Tools\Make\bin
-   C:\MounRiver\MounRiver_Studio2\resources\app\resources\win32\components\WCH\Toolchain\RISC-V Embedded GCC15\bin
+   C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\others\Build_Tools\Make\bin
+   C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\components\WCH\Toolchain\RISC-V Embedded GCC15\bin
 
 重新打开终端，验证环境是否配置成功：
 

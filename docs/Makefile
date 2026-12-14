@@ -18,12 +18,16 @@ help:
 .PHONY: help html clean Makefile
 
 # Build versioned HTML docs from git tags (vX.Y.Z) and the master branch.
+# The root index redirects to master/, and .nojekyll keeps GitHub Pages from
+# processing Sphinx's underscore-prefixed directories.
 # Fall back to a single-version build when neither is available
 # (e.g. an export without git).
 html:
 	@if git tag --list 2>/dev/null | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$$' || \
 		git show-ref --verify --quiet refs/heads/master; then \
-		$(SPHINXMULTIVERSION) "$(SOURCEDIR)" "$(HTMLBUILDDIR)" $(SPHINXOPTS) $(O); \
+		$(SPHINXMULTIVERSION) "$(SOURCEDIR)" "$(HTMLBUILDDIR)" $(SPHINXOPTS) $(O) && \
+		cp redirect.html "$(HTMLBUILDDIR)/index.html" && \
+		touch "$(HTMLBUILDDIR)/.nojekyll"; \
 	else \
 		$(SPHINXBUILD) -M html "$(SOURCEDIR)" "$(HTMLBUILDDIR)" $(SPHINXOPTS) $(O); \
 	fi

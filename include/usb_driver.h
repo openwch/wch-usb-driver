@@ -1,8 +1,8 @@
 /********************************** (C) COPYRIGHT *******************************
 * File Name          : usb_driver.h
 * Author             : WCH
-* Version            : V1.0.0
-* Date               : 2026/10/20
+* Version            : V1.1.0
+* Date               : 2026/12/14
 * Description        : USB driver header file
 *********************************************************************************
 * Copyright (c) 2026 Nanjing Qinheng Microelectronics Co., Ltd.
@@ -61,8 +61,8 @@ extern "C" {
 #endif
 
 /* @define */
-#define USB_DRIVER_VERSION_STRING "v1.0.0"
-#define USB_DRIVER_VERSION_NUMBER 0x0100
+#define USB_DRIVER_VERSION_STRING "v1.1.0"
+#define USB_DRIVER_VERSION_NUMBER 0x0110
 
 #ifdef __cplusplus
 }

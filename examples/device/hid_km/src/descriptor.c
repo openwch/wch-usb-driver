@@ -1,8 +1,8 @@
 /********************************** (C) COPYRIGHT *******************************
 * File Name          : descriptor.c
 * Author             : WCH
-* Version            : V1.0.0
-* Date               : 2026/10/20
+* Version            : V1.1.0
+* Date               : 2026/12/14
 * Description        : USB descriptor for HID keyboard and mouse example
 *********************************************************************************
 * Copyright (c) 2026 Nanjing Qinheng Microelectronics Co., Ltd.

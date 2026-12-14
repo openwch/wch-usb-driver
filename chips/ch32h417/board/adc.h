@@ -1,8 +1,8 @@
 /********************************** (C) COPYRIGHT *******************************
 * File Name          : adc.h
 * Author             : WCH
-* Version            : V1.0.0
-* Date               : 2026/10/20
+* Version            : V1.1.0
+* Date               : 2026/12/14
 * Description        : ADC driver board support package
 *********************************************************************************
 * Copyright (c) 2026 Nanjing Qinheng Microelectronics Co., Ltd.

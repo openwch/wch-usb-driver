@@ -132,7 +132,7 @@ UVC 摄像头设备
 
 示例目录：``examples/device/uvc_camera``。
 
-- 枚举为 UVC 1.5 摄像头设备，使用接口关联描述符把视频控制接口 0 和视频流接口 1 组合为一个功能；VID/PID 为 ``0x1A86/0xFE36``。
+- 枚举为 UVC 1.5 摄像头设备，使用接口关联描述符把视频控制接口 0 和视频流接口 1 组合为一个功能；VID/PID 为 ``0x1A86/0xFE34``。
 - 视频控制接口不带端点，包含 VC 头描述符、相机输入端子（ID 1）和 USB Streaming 输出端子（ID 2）。
 - 视频流接口备用设置 0 不带端点；备用设置 1 使用 IN 等时端点 0x81，最大包长 642 字节，间隔 1 帧。
 - 视频格式为未压缩 YUY2，分辨率 320×240、16 位像素；帧间隔连续可调，范围 200000～10000000（20 ms～1 s，即 50～1 fps），默认 1000000（100 ms，即 10 fps）。
@@ -147,7 +147,7 @@ MSC U 盘设备
 
 示例目录：``examples/device/msc_udisk``。
 
-- 枚举为 MSC 设备，子类 SCSI、协议 Bulk-Only；接口 0 使用批量 IN 端点 0x81 和批量 OUT 端点 0x01；VID/PID 为 ``0x1A86/0xFE34``。
+- 枚举为 MSC 设备，子类 SCSI、协议 Bulk-Only；接口 0 使用批量 IN 端点 0x81 和批量 OUT 端点 0x01；VID/PID 为 ``0x1A86/0xFE35``。
 - 同时提供全速和高速配置描述符，高速端点最大包长为 512，全速为 64；枚举完成后根据链路速度选择端点描述符并打开类驱动。
 - 以片上 Flash 的末尾区域作为存储介质。
 - 逻辑单元 0 报告为直接访问设备，厂商 / 产品字符串为 ``wch.cn`` / ``U-Disk``；``read_sector`` / ``write_sector`` 回调直接调用板级 Flash 读写接口，写扇区前先擦除对应 Flash 扇区。
@@ -157,7 +157,7 @@ DFU 升级设备
 
 示例目录：``examples/device/dfu_test``。
 
-- 枚举为 DFU 设备：接口 0 使用应用特定类（``USB_CLASS_APPLICATION_SPECIFIC``）和子类 ``DFU_SUBCLASS``，不带端点。Runtime 模式协议为 ``DFU_PROTOCOL_RUNTIME``，VID/PID 为 ``0x1A86/0x0E35``；DFU 模式协议为 ``DFU_PROTOCOL_DFU``，VID/PID 为 ``0x1A86/0xFE35``。
+- 枚举为 DFU 设备：接口 0 使用应用特定类（``USB_CLASS_APPLICATION_SPECIFIC``）和子类 ``DFU_SUBCLASS``，不带端点。Runtime 模式协议为 ``DFU_PROTOCOL_RUNTIME``，VID/PID 为 ``0x1A86/0x0E36``；DFU 模式协议为 ``DFU_PROTOCOL_DFU``，VID/PID 为 ``0x1A86/0xFE36``。
 - 功能描述符属性为 ``0x0F``，包括下载、上传、Manifest 和 WillDetach；分离超时 1000 ms，版本为 0x0110；DFU 模式的传输块大小为板级 Flash 扇区大小。
 - Runtime 模式只响应 ``DETACH``。收到请求后切换为 DFU 描述符并重新打开设备驱动，以 DFU 模式重新枚举；Device 描述符、配置描述符、字符串和限速描述符均按当前模式返回。
 - DFU 模式下以片上 Flash 作为升级目标：``read_sector`` 从 Flash 读取扇区，最后一扇区按已下载长度返回实际有效长度；``write_sector`` 先擦除再写入扇区并记录已下载长度；``GETSTATUS`` 的轮询超时为 500 ms。
@@ -279,7 +279,7 @@ CDC-ACM 双向桥
 
 示例目录：``examples/dual_device/cdc_acm_bridge``。
 
-- 两个 USB 实例均枚举为 CDC-ACM 设备，VID/PID 为 ``0x1A86/0xFE31``。
+- 两个 USB 实例均枚举为 CDC-ACM 设备，VID/PID 为 ``0x1A86/0xFE50``。
 - 实例 0 收到的数据转发给实例 1，实例 1 收到的数据转发给实例 0，写完成后继续读取源实例。
 - LED0 指示实例 0 到实例 1 的转发，LED1 指示反方向；对应写入完成后熄灭。
 - 仅在对端完成枚举后转发，否则丢弃本次数据并重新启动读操作。

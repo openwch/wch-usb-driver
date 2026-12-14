@@ -1,0 +1,19 @@
+{%- if versions and (versions.tags or versions.branches) %}
+<div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="版本">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    <span class="fa fa-book">版本</span>
+    {{ current_version.name }}
+    <span class="fa fa-caret-down"></span>
+  </span>
+  <div class="rst-other-versions">
+    <dl>
+      <dt>版本</dt>
+      {%- for item in versions %}
+      <dd{% if item.name == current_version.name %} class="rtd-current-item"{% endif %}>
+        <a href="{{ item.url }}">{{ item.name }}</a>
+      </dd>
+      {%- endfor %}
+    </dl>
+  </div>
+</div>
+{%- endif %}

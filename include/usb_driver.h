@@ -36,6 +36,7 @@
 #include "class/msc/msc.h"
 #include "class/dfu/dfu.h"
 #include "class/uvc/uvc.h"
+#include "class/wireless/rndis.h"
 
 /* USB device class driver includes */
 #include "class/hid/hidd.h"
@@ -45,6 +46,7 @@
 #include "class/msc/mscd.h"
 #include "class/dfu/dfud.h"
 #include "class/uvc/uvcd.h"
+#include "class/wireless/rndisd.h"
 
 /* USB host class driver includes */
 #include "class/hub/hubh.h"

@@ -378,8 +378,7 @@ bool cdch_ecm_read(cdch_ecm_handle_t *ecm, void *buf, size_t len, uint32_t timeo
     if (!ecm || !buf || len == 0 || !ecm->is_open || !ecm->connected) return false;
     if (usbh_is_endp_xfering(ecm->dev, ecm->in_ep->bEndpointAddress)) return false;
     ecm->read_cb = cb;
-    usbh_endp_read(ecm->dev, ecm->in_ep->bEndpointAddress, buf, len, timeout);
-    return true;
+    return usbh_endp_read(ecm->dev, ecm->in_ep->bEndpointAddress, buf, len, timeout);
 }
 
 bool cdch_ecm_write(cdch_ecm_handle_t *ecm, const void *buf, size_t len, uint32_t timeout, cdch_ecm_write_cb cb)
@@ -388,8 +387,7 @@ bool cdch_ecm_write(cdch_ecm_handle_t *ecm, const void *buf, size_t len, uint32_
     if (usbh_is_endp_xfering(ecm->dev, ecm->out_ep->bEndpointAddress)) return false;
     ecm->write_cb = cb;
     ecm->write_timeout = timeout;
-    usbh_endp_write(ecm->dev, ecm->out_ep->bEndpointAddress, buf, len, timeout);
-    return true;
+    return usbh_endp_write(ecm->dev, ecm->out_ep->bEndpointAddress, buf, len, timeout);
 }
 
 static cdch_ecm_handle_t *handle_alloc(void)

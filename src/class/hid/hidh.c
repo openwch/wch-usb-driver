@@ -742,7 +742,7 @@ bool hidh_set_report(hidh_handle_t *hid, hidh_instance_t *instance)
 
     if (hid->out_ep)
     {
-        usbh_endp_write(hid->dev, hid->out_ep->bEndpointAddress, hid->set_report_buf, bit_offset + 7 >> 3, 0);
+        return usbh_endp_write(hid->dev, hid->out_ep->bEndpointAddress, hid->set_report_buf, bit_offset + 7 >> 3, 0);
     }
     else
     {
@@ -752,10 +752,8 @@ bool hidh_set_report(hidh_handle_t *hid, hidh_instance_t *instance)
         request->wValue = (HID_REPORT_TYPE_OUTPUT << 8) | instance->report_id;
         request->wIndex = hid->itf_desc->bInterfaceNumber;
         request->wLength = bit_offset + 7 >> 3;
-        usbh_ctrl_xfer(hid->dev, hid, request, hid->set_report_buf, CTRL_XFER_TIMEOUT, NULL);
+        return usbh_ctrl_xfer(hid->dev, hid, request, hid->set_report_buf, CTRL_XFER_TIMEOUT, NULL);
     }
-
-    return true;
 }
 
 static hidh_handle_t *handle_alloc(void)

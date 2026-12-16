@@ -315,8 +315,7 @@ bool cdch_acm_read(cdch_acm_handle_t *acm, void *buf, size_t len, uint32_t timeo
     if (!acm || !buf || len == 0 || !acm->is_open) return false;
     if (usbh_is_endp_xfering(acm->dev, acm->in_ep->bEndpointAddress)) return false;
     acm->read_cb = cb;
-    usbh_endp_read(acm->dev, acm->in_ep->bEndpointAddress, buf, len, timeout);
-    return true;
+    return usbh_endp_read(acm->dev, acm->in_ep->bEndpointAddress, buf, len, timeout);
 }
 
 bool cdch_acm_write(cdch_acm_handle_t *acm, const void *buf, size_t len, uint32_t timeout, cdch_acm_write_cb cb)
@@ -324,8 +323,7 @@ bool cdch_acm_write(cdch_acm_handle_t *acm, const void *buf, size_t len, uint32_
     if (!acm || !buf || len == 0 || !acm->is_open) return false;
     if (usbh_is_endp_xfering(acm->dev, acm->out_ep->bEndpointAddress)) return false;
     acm->write_cb = cb;
-    usbh_endp_write(acm->dev, acm->out_ep->bEndpointAddress, buf, len, timeout);
-    return true;
+    return usbh_endp_write(acm->dev, acm->out_ep->bEndpointAddress, buf, len, timeout);
 }
 
 void cdch_acm_set_dtr(cdch_acm_handle_t *acm, bool dtr)

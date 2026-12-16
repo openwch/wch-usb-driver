@@ -57,6 +57,7 @@
 #include "class/msc/msch.h"
 #include "class/dfu/dfuh.h"
 #include "class/uvc/uvch.h"
+#include "class/wireless/rndish.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -29,6 +29,9 @@
    * - ``examples/device/dfu_test``
      - 设备
      - DFU 升级设备，以片上 Flash 作为升级目标
+   * - ``examples/device/rndis``
+     - 设备
+     - RNDIS 网卡设备，在 USB 主机与片上以太网之间桥接以太网帧
    * - ``examples/host/hid_km``
      - 主机
      - 枚举键鼠设备，打印按键、鼠标数据及 LED 状态
@@ -50,6 +53,9 @@
    * - ``examples/host/dfu_test``
      - 主机
      - 对 DFU 设备执行分离、下载、回读校验和 Manifest
+   * - ``examples/host/rndis``
+     - 主机
+     - 枚举 RNDIS 设备，通过 ARP 获取目标 MAC 并发送 ICMP echo 请求
    * - ``examples/dual_device/cdc_acm_bridge``
      - 双设备
      - 两个 CDC-ACM 实例间双向转发数据
@@ -163,6 +169,19 @@ DFU 升级设备
 - DFU 模式下以片上 Flash 作为升级目标：``read_sector`` 从 Flash 读取扇区，最后一扇区按已下载长度返回实际有效长度；``write_sector`` 先擦除再写入扇区并记录已下载长度；``GETSTATUS`` 的轮询超时为 500 ms。
 - 示例未设置 ``jump_app_cb``、``clear_error_cb`` 和 ``reset_state_cb``，Manifest 只更新 DFU 状态，不执行固件跳转。
 
+RNDIS 网卡设备
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+示例目录：``examples/device/rndis``。
+
+- 枚举为 RNDIS 设备：接口 0 为通信控制接口（无线控制器类，子类 RNDIS、协议 RNDIS），接口 1 为数据接口（CDC 数据类），接口关联描述符将两个接口组合为一个功能；VID/PID 为 ``0x1A86/0xFE37``。
+- 控制接口使用中断 IN 端点 0x81（最大包长 64，间隔 10）；数据接口使用批量 IN 端点 0x82 和批量 OUT 端点 0x02，高速最大包长为 512，全速为 64；同时提供全速和高速配置描述符。
+- 字符串描述符索引 1 为 ``wch.cn``，索引 2 为 ``RNDIS Example``，索引 3 为由 ``board_get_mac_address()`` 转换得到的 12 位大写十六进制 MAC 字符串。
+- 枚举完成后填写 ``rndisd_handle_t`` 并调用 ``rndisd_drv_open()``：控制接口 0、数据接口 1，MAC 地址取自 ``board_get_mac_address()``，并注册以太网初始化 / 反初始化、连接状态、链路速度和收发完成回调。
+- 以太网回调直接调用板级 ``ethernet_init()``、``ethernet_deinit()``、``ethernet_is_connected()`` 和 ``ethernet_get_link_speed()``，在 USB 主机与片上以太网之间桥接以太网帧。
+- 主机下发的帧经 RNDIS 数据 OUT 端点接收后，通过 ``ethernet_write()`` 写入片上以太网并重新发起读取；片上以太网收到的帧通过 ``ethernet_read()`` 读取后经 ``rndisd_drv_write()`` 发回主机，写完成前不读取下一帧。
+- 主循环调用 ``ethernet_task()`` 并轮询片上以太网连接状态：状态变化时调用 ``rndisd_drv_connection_changed()``，通知发送成功后打印连接状态；连接建立后启动第一次读取。
+
 主机示例
 --------------------
 
@@ -270,6 +289,29 @@ DFU 升级主机
 - 下载阶段按当前块号和剩余长度调用 ``dfuh_write()``，回调按实际下载长度推进数据偏移和块号；镜像全部写完后进入校验。
 - 校验阶段调用 ``dfuh_read()`` 回读到另一缓冲区并逐字节比较，短包或读取长度超出镜像时结束校验，全部一致则进入 Manifest。
 - Manifest 阶段调用 ``dfuh_manifest()``；主循环持续调用 ``usbh_drv_task()``、``hubh_drv_task()`` 和 ``dfuh_drv_task()``，DFU 设备数量变化时复位升级状态机。
+
+RNDIS 网卡主机
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+示例目录：``examples/host/rndis``。
+
+- 使能主机、HUB 和 RNDIS 主机类驱动，支持直连或经 HUB 连接的 RNDIS 设备。
+- 主循环中调用 ``usbh_drv_task()``、``hubh_drv_task()`` 和 ``rndish_drv_task()``，RNDIS 设备数量变化时打印新数量，使用第一个 RNDIS 设备的句柄。
+- RNDIS 句柄变化时打印设备 MAC 地址和链路速率，注册连接状态变化回调，并在设备已连接时发起 ARP 请求。
+- 本机 IP 固定为 ``192.168.1.2``，目标 IP 为 ``192.168.1.1``；目标 MAC 初始为空，通过广播 ARP 请求获取，收到 ARP 应答后打印目标 MAC。
+- 持续调用 ``rndish_read()`` 读取以太网帧；仅处理发往本机 MAC 或广播地址的 ARP 与 IPv4 报文，IPv4 仅处理发往本机 IP、无分片且校验和正确的 ICMP echo reply，收到后打印序号。
+- 发送缓冲区在 RNDIS 数据包头之后存放以太网帧，调用 ``rndish_write()`` 时传入以太网帧长度；连接状态变化时复位 ARP 与 ping 状态。
+- LED0 指示 RNDIS 设备存在，LED1 指示连接已建立。
+- 按键功能：
+
+  .. list-table::
+
+     * - 按键
+       - 功能
+     * - BUTTON_0
+       - ARP 已解析时发送一次 ICMP echo 请求（负载 ``PING``，序号递增），否则发起 ARP 请求
+
+- 示例仅实现 ARP 与 ICMP echo，未实现 TCP/UDP 协议栈。
 
 双设备示例
 --------------------

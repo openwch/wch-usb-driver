@@ -1595,6 +1595,225 @@ DFU 设备类驱动实现 USB 设备固件升级（Device Firmware Upgrade）类
 
    类请求回调以及 ``read_sector`` / ``write_sector`` 等回调均在 USB 中断上下文中执行，回调内应避免耗时操作。
 
+RNDIS类驱动
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+RNDIS 设备类驱动实现远程 NDIS（Remote NDIS）设备端，通过控制接口的封装命令处理 RNDIS 控制消息，并在数据端点上收发以太网帧。应用需填写 ``rndisd_handle_t`` 后调用 ``rndisd_drv_open()``，通常在 ``USBD_EVENT_ENUM_COMPLETED`` 回调中完成初始化。
+
+驱动要求控制接口类为 ``USB_CLASS_WIRELESS_CONTROLLER``、子类为 ``RNDIS_SUBCLASS``、协议为 ``RNDIS_PROTOCOL``，数据接口类为 ``USB_CLASS_CDC_DATA``。应用需填写控制接口号 ``ctrl_itf_num`` 与数据接口号 ``data_itf_num``，驱动使用 ``ctrl_itf_num`` 注册接口控制请求回调。头文件定义 ``RNDISD_DATA_BUF_SIZE`` （1580），驱动将其用于 ``INITIALIZE_CMPLT`` 的 ``MaxTransferSize`` 与 ``OID_GEN_MAXIMUM_TOTAL_SIZE`` 的响应值，示例按该大小分配收发缓冲区。
+
+驱动在控制接口上处理以下类请求：
+
+- ``SEND_ENCAPSULATED_COMMAND``：将主机下发的 RNDIS 控制消息接收到 ``message_buf`` （最多 256 字节），在状态阶段解析并处理：
+
+  - ``INITIALIZE_MSG``：先调用 ``eth_deinit_cb``，再调用 ``eth_init_cb``，返回 ``INITIALIZE_CMPLT``；响应版本为 1.0、连接无关（``RNDIS_DF_CONNECTIONLESS``）、介质为 802.3，``MaxPacketsPerTransfer`` 为 1，``MaxTransferSize`` 为 ``RNDISD_DATA_BUF_SIZE``，``PacketAlignmentFactor`` 为 2。``eth_init_cb`` 未设置或返回 ``false`` 时响应状态为失败。
+  - ``HALT_MSG``：调用 ``eth_deinit_cb``，不返回完成消息。
+  - ``QUERY_MSG``：按 OID 查询并返回 ``QUERY_CMPLT``；不支持的 OID 返回 ``RNDIS_STATUS_NOT_SUPPORTED``。
+  - ``SET_MSG``：返回 ``SET_CMPLT``。``OID_GEN_CURRENT_PACKET_FILTER`` 更新包过滤器状态，其余可由 ``QUERY_MSG`` 查询的 OID 直接返回成功但不生效，不支持的 OID 返回 ``RNDIS_STATUS_NOT_SUPPORTED``。
+  - ``RESET_MSG``：与 ``INITIALIZE_MSG`` 相同地调用 ``eth_deinit_cb`` 和 ``eth_init_cb``，返回 ``RESET_CMPLT``，``AddressingReset`` 为 0。
+  - ``KEEPALIVE_MSG``：返回状态为成功的 ``KEEPALIVE_CMPLT``。
+
+  需要响应的控制消息填写在 ``complete_buf`` （最多 256 字节），随后驱动通过通知端点发送 ``RNDIS_RESPONSE_AVAILABLE`` 通知主机读取。
+
+- ``GET_ENCAPSULATED_RESPONSE``：将 ``complete_buf`` 中的完成消息返回主机，消息长度取自其中的 ``MessageLength`` 字段。
+
+``QUERY_MSG`` 支持的 OID 及响应值如下：
+
+- ``OID_GEN_SUPPORTED_LIST``：返回驱动支持的 OID 列表。
+- ``OID_GEN_HARDWARE_STATUS``：``NDIS_HARDWARE_STATUS_READY``。
+- ``OID_GEN_MEDIA_SUPPORTED``、``OID_GEN_MEDIA_IN_USE``：``NDIS_MEDIUM_802_3``。
+- ``OID_GEN_MAXIMUM_FRAME_SIZE``、``OID_GEN_TRANSMIT_BLOCK_SIZE``、``OID_GEN_RECEIVE_BLOCK_SIZE``：1500。
+- ``OID_GEN_LINK_SPEED``：``eth_get_link_speed()`` 返回值除以 100，单位 100 bit/s；未设置回调时为 0。
+- ``OID_GEN_VENDOR_ID``：``0x00FFFFFF``。
+- ``OID_GEN_VENDOR_DESCRIPTION``：``vendor_description`` 字符串，长度为 ``strlen() + 1``。
+- ``OID_GEN_VENDOR_DRIVER_VERSION``：``USB_DRIVER_VERSION_NUMBER``。
+- ``OID_GEN_CURRENT_PACKET_FILTER``：当前包过滤器值。
+- ``OID_GEN_MAXIMUM_TOTAL_SIZE``：``RNDISD_DATA_BUF_SIZE``。
+- ``OID_GEN_MEDIA_CONNECT_STATUS``：``eth_is_connected()`` 返回 ``true`` 时为 ``NDIS_MEDIA_STATE_CONNECTED``，否则为 ``NDIS_MEDIA_STATE_DISCONNECTED``；未设置回调时为未连接。
+- ``OID_GEN_XMIT_OK``、``OID_GEN_RCV_OK``、``OID_GEN_XMIT_ERROR``、``OID_GEN_RCV_ERROR``：``tx_ok``、``rx_ok``、``tx_err``、``rx_err`` 统计值。
+- ``OID_GEN_RCV_NO_BUFFER``：0。
+- ``OID_802_3_PERMANENT_ADDRESS``、``OID_802_3_CURRENT_ADDRESS``：``mac_addr``。
+- ``OID_802_3_MULTICAST_LIST``：0。
+- ``OID_802_3_MAXIMUM_LIST_SIZE``：1。
+
+.. c:struct:: rndisd_handle_t
+
+   RNDIS 设备类驱动句柄。各成员由应用在调用 ``rndisd_drv_open()`` 前填写。
+
+   .. list-table::
+
+      * - 成员
+        - 类型
+        - 必选
+        - 说明
+      * - ``usbd_handle``
+        - ``usbd_handle_t *``
+        - 是
+        - 关联的设备核心驱动句柄。
+      * - ``ctrl_itf_num``
+        - ``uint8_t``
+        - 是
+        - RNDIS 控制接口号，驱动为该接口注册控制请求回调。
+      * - ``data_itf_num``
+        - ``uint8_t``
+        - 是
+        - RNDIS 数据接口号。
+      * - ``notify_ep``
+        - ``const usb_desc_endpoint_t *``
+        - 是
+        - 中断 IN 通知端点描述符，驱动打开该端点用于发送响应可用通知。
+      * - ``in_ep``
+        - ``const usb_desc_endpoint_t *``
+        - 是
+        - 批量 IN 端点描述符，设备通过该端点向主机发送以太网帧。
+      * - ``out_ep``
+        - ``const usb_desc_endpoint_t *``
+        - 是
+        - 批量 OUT 端点描述符，设备通过该端点接收主机发来的以太网帧。
+      * - ``mac_addr``
+        - ``uint8_t[6]``
+        - 是
+        - 本机 MAC 地址，用于响应 ``OID_802_3_PERMANENT_ADDRESS`` 与 ``OID_802_3_CURRENT_ADDRESS`` 查询。
+      * - ``vendor_description``
+        - ``char[16]``
+        - 否
+        - 厂商描述字符串，需在 16 字节内以 ``'\0'`` 结尾，用于响应 ``OID_GEN_VENDOR_DESCRIPTION``；未设置时为空字符串。
+      * - ``eth_init_cb``
+        - ``bool (*)(struct rndisd_handle *)``
+        - 否
+        - 以太网初始化回调，收到 ``INITIALIZE_MSG`` 或 ``RESET_MSG`` 时在 ``eth_deinit_cb`` 之后调用；返回 ``true`` 表示成功，未设置时初始化响应状态为失败。
+      * - ``eth_deinit_cb``
+        - ``bool (*)(struct rndisd_handle *)``
+        - 否
+        - 以太网反初始化回调，收到 ``INITIALIZE_MSG``、``HALT_MSG`` 或 ``RESET_MSG`` 时调用，返回值被忽略。
+      * - ``eth_is_connected``
+        - ``bool (*)(struct rndisd_handle *)``
+        - 否
+        - 查询物理链路是否连接，用于响应 ``OID_GEN_MEDIA_CONNECT_STATUS``；未设置时视为未连接。
+      * - ``eth_get_link_speed``
+        - ``uint32_t (*)(struct rndisd_handle *)``
+        - 否
+        - 查询链路速率，单位 bit/s；驱动将其除以 100 后作为 ``OID_GEN_LINK_SPEED`` 的响应值。未设置时返回 0。
+      * - ``read_comp_cb``
+        - ``void (*)(struct rndisd_handle *, void *, size_t)``
+        - 否
+        - OUT 端点接收完成回调。``buf`` 指向接收缓冲区中位于 RNDIS 数据包头之后的以太网帧，``len`` 为帧长度。
+      * - ``write_comp_cb``
+        - ``void (*)(struct rndisd_handle *, const void *, size_t)``
+        - 否
+        - IN 端点发送完成回调。``buf`` 指向发送缓冲区中位于 RNDIS 数据包头之后的以太网帧，``len`` 为帧长度。
+      * - ``comm_busy`` 等
+        - —
+        - —
+        - ``comm_busy``、``tx_ok``、``tx_err``、``rx_ok``、``rx_err``、``packet_filter``、``message_buf`` 和 ``complete_buf`` 为控制消息与收发统计的运行时上下文，驱动内部使用，应用无需初始化。
+
+.. c:function:: bool rndisd_drv_open(rndisd_handle_t *rndisd)
+
+   打开 RNDIS 设备类驱动。驱动为 ``ctrl_itf_num`` 对应的控制接口注册类请求回调，打开通知端点、IN 端点和 OUT 端点，并清零收发统计与包过滤器状态。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndisd``
+        - ``rndisd_handle_t *``
+        - RNDIS 类驱动句柄。``usbd_handle``、``notify_ep``、``in_ep`` 和 ``out_ep`` 必须有效。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 打开成功。
+      * - ``false``
+        - 参数非法、接口回调注册失败或端点打开失败。失败时驱动会关闭已打开的端点并注销接口回调。
+
+.. c:function:: bool rndisd_drv_connection_changed(rndisd_handle_t *rndisd, bool is_connected)
+
+   更新网络连接状态并向主机发送状态变化通知。驱动在 ``complete_buf`` 中构造 ``RNDIS_INDICATE_STATUS_MSG`` （连接状态为 ``RNDIS_STATUS_MEDIA_CONNECT`` 或 ``RNDIS_STATUS_MEDIA_DISCONNECT``），再通过通知端点发送响应可用通知，主机随后通过 ``GET_ENCAPSULATED_RESPONSE`` 读取该消息。该函数为异步操作。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndisd``
+        - ``rndisd_handle_t *``
+        - RNDIS 类驱动句柄。
+      * - ``is_connected``
+        - ``bool``
+        - 为 ``true`` 表示网络已连接，为 ``false`` 表示已断开。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 通知提交成功。
+      * - ``false``
+        - 句柄为空、正在处理控制命令或通知端点忙。
+
+.. c:function:: bool rndisd_drv_read(rndisd_handle_t *rndisd, void *buf, size_t len)
+
+   从 RNDIS 数据 OUT 端点发起一次异步读取，接收主机发来的以太网帧。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndisd``
+        - ``rndisd_handle_t *``
+        - RNDIS 类驱动句柄。
+      * - ``buf``
+        - ``void *``
+        - 接收数据的缓冲区，需容纳 RNDIS 数据包头与以太网帧。
+      * - ``len``
+        - ``size_t``
+        - 期望读取的最大字节数（包含 RNDIS 数据包头），不能为 0。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 请求提交失败，如参数非法、端点忙或被 stall。
+
+   读取完成后驱动校验 RNDIS 数据包头，数据包合法时调用 ``read_comp_cb`` 通知应用。回调在 USB 中断上下文中执行。
+
+.. c:function:: bool rndisd_drv_write(rndisd_handle_t *rndisd, const void *buf, size_t len)
+
+   向 RNDIS 数据 IN 端点发起一次异步写入，向主机发送以太网帧。驱动直接在 ``buf`` 起始处填写 ``rndis_data_packet_t`` 数据包头（消息类型、总长度、数据偏移与数据长度），会覆盖 ``buf`` 的前 ``sizeof(rndis_data_packet_t)`` 字节。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndisd``
+        - ``rndisd_handle_t *``
+        - RNDIS 类驱动句柄。
+      * - ``buf``
+        - ``const void *``
+        - 发送数据的缓冲区；以太网帧从偏移 ``sizeof(rndis_data_packet_t)`` 处开始存放，该偏移之前为数据包头预留空间。缓冲区在操作完成前必须保持有效。
+      * - ``len``
+        - ``size_t``
+        - 以太网帧长度，不含 RNDIS 数据包头。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 句柄为空、端点忙或被 stall。
+
+   发送完成后驱动调用 ``write_comp_cb`` 通知应用。回调在 USB 中断上下文中执行。
+
 主机
 ----------------------------
 
@@ -4245,3 +4464,346 @@ DFU 主机类驱动实现 DFU 设备的主机端，完成 DFU 接口枚举、状
         - 句柄为空、实例忙、状态尚未同步、接口处于 Runtime 模式，或功能描述符未声明 ``DFU_ATTRIBUTES_DOWNLOAD``。
 
    设备处理完成后，驱动在 ``GETSTATUS`` 中等待状态变为 ``DFU_STATE_DFU_MANIFEST_WAIT_RESET`` 或 ``DFU_STATE_DFU_IDLE``，再调用 ``cb``。成功完成 Manifest 后设备可能复位，实例随后被解除绑定。
+
+RNDIS类驱动
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+RNDIS 主机类驱动实现远程 NDIS（Remote NDIS）设备的主机端，完成接口绑定、RNDIS 初始化、OID 查询与配置以及以太网帧的异步收发。典型使用流程如下：
+
+1. 调用 ``rndish_drv_open()`` 注册类驱动；
+2. 在主循环中调用 ``rndish_drv_task()`` 和 ``usbh_drv_task()``；
+3. 通过 ``rndish_get_count()`` / ``rndish_get_handle()`` 获取已完成枚举的 RNDIS 实例；
+4. 通过 ``rndish_register_connect_change_cb()`` 注册连接状态变化回调，并通过 ``rndish_get_mac_addr()``、``rndish_is_connected()``、``rndish_get_speed()`` 等查询设备信息；
+5. 实例已连接时调用 ``rndish_read()`` / ``rndish_write()`` 异步收发以太网帧。
+
+驱动按接口类 ``USB_CLASS_WIRELESS_CONTROLLER``、子类 ``RNDIS_SUBCLASS`` 和协议 ``RNDIS_PROTOCOL`` 匹配设备，支持全速和高速设备（不支持低速），可管理的实例数量由 ``RNDISH_HANDLE_POOL_SIZE`` 决定。绑定设备时驱动解析配置描述符：控制接口需为备用设置 0 并提供一个中断 IN 通知端点；数据接口类需为 ``USB_CLASS_CDC_DATA``、备用设置 0 并提供一个批量 IN 端点和一个批量 OUT 端点；同时要求存在头描述符、联合描述符（``bControlInterface`` 指向控制接口）和呼叫管理描述符（``bDataInterface`` 指向数据接口且与联合描述符从属接口一致）。任一条件不满足或实例池已满时放弃绑定。
+
+绑定完成后，驱动在 ``rndish_drv_task()`` 中打开通知端点并依次执行枚举：发送 ``INITIALIZE_MSG``，校验设备返回的 ``INITIALIZE_CMPLT`` ；随后依次查询 ``OID_GEN_SUPPORTED_LIST``、``OID_GEN_MAXIMUM_FRAME_SIZE``、``OID_GEN_LINK_SPEED``、``OID_GEN_MEDIA_CONNECT_STATUS``、``OID_802_3_MAXIMUM_LIST_SIZE``、``OID_802_3_CURRENT_ADDRESS`` 和 ``OID_802_3_PERMANENT_ADDRESS``，设置包过滤器为 directed / multicast / all multicast / broadcast 及多播列表 ``33:33:00:00:00:01``，再查询 ``OID_GEN_MAXIMUM_TOTAL_SIZE``，最后打开批量 IN 和 OUT 数据端点。全部步骤成功后实例才计入 ``rndish_get_count()`` 并可通过 ``rndish_get_handle()`` 获取；任一步失败或控制传输超时（单次 100 ms）时，驱动在任务中解除绑定并关闭端点。
+
+枚举完成后，驱动持续读取通知端点：收到 ``RESPONSE_AVAILABLE`` 后通过 ``GET_ENCAPSULATED_RESPONSE`` 读取设备通知，其中 ``INDICATE_STATUS_MSG`` 会更新连接状态并触发连接状态变化回调。无待处理通知且控制传输空闲时，驱动每 1000 ms 发送一次 ``KEEPALIVE_MSG``。
+
+.. c:type:: rndish_handle_t
+
+   RNDIS 主机实例句柄，类型不透明。由类驱动在设备枚举完成后创建，应用通过 ``rndish_get_handle()`` 获取；实例解除绑定后该句柄失效。
+
+.. c:type:: rndish_connect_change_cb
+
+   连接状态变化回调函数类型，由 ``INDICATE_STATUS_MSG`` 通知触发，在主机任务上下文中执行。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndis``
+        - ``rndish_handle_t *``
+        - RNDIS 实例句柄。
+      * - ``connected``
+        - ``bool``
+        - 为 ``true`` 表示通知状态为 ``RNDIS_STATUS_MEDIA_CONNECT``，否则为 ``false``。
+
+.. c:type:: rndish_read_cb
+
+   读取完成回调函数类型，仅在传输成功且收到合法 RNDIS 数据包时调用，在主机任务上下文中执行。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndis``
+        - ``rndish_handle_t *``
+        - RNDIS 实例句柄。
+      * - ``buf``
+        - ``const void *``
+        - 接收缓冲区中位于 RNDIS 数据包头之后的以太网帧。
+      * - ``len``
+        - ``size_t``
+        - 以太网帧长度。
+
+.. c:type:: rndish_write_cb
+
+   写入完成回调函数类型，在主机任务上下文中执行。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndis``
+        - ``rndish_handle_t *``
+        - RNDIS 实例句柄。
+      * - ``buf``
+        - ``const void *``
+        - 发送缓冲区中位于 RNDIS 数据包头之后的以太网帧。
+      * - ``len``
+        - ``size_t``
+        - 以太网帧长度，不含 RNDIS 数据包头。
+
+.. c:function:: void rndish_drv_task(void)
+
+   RNDIS 类驱动任务处理函数，处理实例枚举、通知读取、保持连接和收发调度。应用需在主循环中周期性调用。该函数无参数、无返回值。
+
+.. c:function:: bool rndish_drv_open(usbh_handle_t *h)
+
+   向主机注册 RNDIS 类驱动。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``h``
+        - ``usbh_handle_t *``
+        - 主机驱动句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注册成功。
+      * - ``false``
+        - 参数非法或注册失败。
+
+.. c:function:: bool rndish_drv_close(usbh_handle_t *h)
+
+   注销 RNDIS 类驱动。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``h``
+        - ``usbh_handle_t *``
+        - 主机驱动句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注销成功。
+      * - ``false``
+        - 参数非法或注销失败。
+
+.. c:function:: size_t rndish_get_count(void)
+
+   获取已完成枚举的 RNDIS 实例数量。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 实例数量
+        - 已完成枚举的 RNDIS 实例数量。
+      * - ``0``
+        - 未连接设备。
+
+.. c:function:: rndish_handle_t *rndish_get_handle(size_t index)
+
+   按索引获取 RNDIS 实例句柄。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``index``
+        - ``size_t``
+        - 实例索引，从 0 开始。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 实例句柄
+        - 索引有效时返回对应的 ``rndish_handle_t *``。
+      * - ``NULL``
+        - 索引无效。
+
+.. c:function:: const uint8_t *rndish_get_mac_addr(rndish_handle_t *rndis)
+
+   获取实例的当前 MAC 地址。该地址由设备在枚举阶段响应 ``OID_802_3_CURRENT_ADDRESS`` 得到。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndis``
+        - ``rndish_handle_t *``
+        - RNDIS 实例句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - MAC 地址指针
+        - 指向 6 字节 MAC 地址的指针，实例解除绑定前有效。
+      * - ``NULL``
+        - 句柄为空。
+
+.. c:function:: bool rndish_is_connected(rndish_handle_t *rndis)
+
+   查询实例的网络连接状态。初始状态来自枚举阶段的 ``OID_GEN_MEDIA_CONNECT_STATUS`` 查询，之后由 ``INDICATE_STATUS_MSG`` 通知更新。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndis``
+        - ``rndish_handle_t *``
+        - RNDIS 实例句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 网络已连接。
+      * - ``false``
+        - 网络未连接或句柄为空。
+
+.. c:function:: uint32_t rndish_get_speed(rndish_handle_t *rndis)
+
+   获取实例的链路速率。该值由 ``OID_GEN_LINK_SPEED`` 查询结果（单位 100 bit/s）换算为 bit/s。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndis``
+        - ``rndish_handle_t *``
+        - RNDIS 实例句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 链路速率
+        - 单位 bit/s。
+      * - ``0``
+        - 句柄为空或尚无可用的速率信息。
+
+.. c:function:: uint32_t rndish_get_maximum_total_size(rndish_handle_t *rndis)
+
+   获取设备报告的最大数据包总长度，即枚举阶段查询 ``OID_GEN_MAXIMUM_TOTAL_SIZE`` 的结果。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndis``
+        - ``rndish_handle_t *``
+        - RNDIS 实例句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 最大总长度
+        - 单位字节，包含 RNDIS 数据包头。
+      * - ``0``
+        - 句柄为空。
+
+.. c:function:: bool rndish_register_connect_change_cb(rndish_handle_t *rndis, rndish_connect_change_cb cb)
+
+   注册连接状态变化回调。重复注册会替换原有回调。枚举阶段查询到的初始连接状态不会触发该回调，应用可通过 ``rndish_is_connected()`` 查询。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndis``
+        - ``rndish_handle_t *``
+        - RNDIS 实例句柄。
+      * - ``cb``
+        - ``rndish_connect_change_cb``
+        - 回调函数；传入 ``NULL`` 等价于注销。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注册成功。
+      * - ``false``
+        - 句柄为空。
+
+.. c:function:: bool rndish_read(rndish_handle_t *rndis, void *buf, size_t len, uint32_t timeout, rndish_read_cb cb)
+
+   从 RNDIS 实例发起一次异步读取，接收设备发来的以太网帧。数据以 RNDIS 数据包形式读入 ``buf``，完成后回调中的 ``buf`` 指向其中位于数据包头之后的以太网帧。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndis``
+        - ``rndish_handle_t *``
+        - RNDIS 实例句柄。
+      * - ``buf``
+        - ``void *``
+        - 接收数据的缓冲区，需容纳 RNDIS 数据包头与以太网帧，在操作完成前必须保持有效。
+      * - ``len``
+        - ``size_t``
+        - 期望读取的最大字节数（包含 RNDIS 数据包头），不能为 0。
+      * - ``timeout``
+        - ``uint32_t``
+        - 超时时间，单位为毫秒；为 0 表示不启用超时。
+      * - ``cb``
+        - ``rndish_read_cb``
+        - 读取完成回调，可为 ``NULL``。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 句柄或缓冲区为空、``len`` 为 0、实例未连接、IN 端点忙或被 stall。
+
+   ``cb`` 仅在传输成功且数据包为合法 ``RNDIS_PACKET_MSG`` （``MessageLength`` 等于实际传输长度）时由类驱动调用；传输失败或数据包非法时不会调用。
+
+.. c:function:: bool rndish_write(rndish_handle_t *rndis, void *buf, size_t len, uint32_t timeout, rndish_write_cb cb)
+
+   向 RNDIS 实例发起一次异步写入，发送以太网帧。驱动直接在 ``buf`` 起始处填写 ``rndis_data_packet_t`` 数据包头，并覆盖 ``buf`` 的前 ``sizeof(rndis_data_packet_t)`` 字节；以太网帧需从该偏移处开始存放。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``rndis``
+        - ``rndish_handle_t *``
+        - RNDIS 实例句柄。
+      * - ``buf``
+        - ``void *``
+        - 待发送数据的缓冲区，长度至少为 RNDIS 数据包头与帧长之和；缓冲区在操作完成前必须保持有效，且不能修改被驱动覆盖的头部区域。
+      * - ``len``
+        - ``size_t``
+        - 以太网帧长度，不含 RNDIS 数据包头，不能为 0；含数据包头的总长度不应超过 ``rndish_get_maximum_total_size()`` 的返回值。
+      * - ``timeout``
+        - ``uint32_t``
+        - 超时时间，单位为毫秒；为 0 表示不启用超时。
+      * - ``cb``
+        - ``rndish_write_cb``
+        - 写入完成回调，可为 ``NULL``。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 句柄或缓冲区为空、``len`` 为 0、实例未连接、OUT 端点忙或被 stall。
+
+   ``cb`` 在发送成功后由类驱动调用。若完整 RNDIS 数据包长度恰为 OUT 端点最大包长的整数倍，驱动会自动追加零长度包，并在零长度包发送完成后调用回调，回调中的 ``len`` 仍为原始以太网帧长度；传输失败或设备断开时可能不会调用回调。

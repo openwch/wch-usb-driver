@@ -38,6 +38,8 @@
      - 使能 MSC 设备类驱动
    * - ``USB_CLASS_DFUD_DRIVER_EN``
      - 使能 DFU 设备类驱动
+   * - ``USB_CLASS_RNDISD_DRIVER_EN``
+     - 使能 RNDIS 设备类驱动
    * - ``USB_CLASS_HUBH_DRIVER_EN``
      - 使能 HUB 主机类驱动
    * - ``USB_CLASS_HIDH_DRIVER_EN``
@@ -58,6 +60,8 @@
      - 使能 MSC 主机类驱动
    * - ``USB_CLASS_DFUH_DRIVER_EN``
      - 使能 DFU 主机类驱动
+   * - ``USB_CLASS_RNDISH_DRIVER_EN``
+     - 使能 RNDIS 主机类驱动
 
 日志
 --------------------
@@ -245,3 +249,15 @@ DFU 主机类参数
    * - ``DFUH_HANDLE_POOL_SIZE``
      - 1
      - DFU 主机句柄数量上限
+
+RNDIS 主机类参数
+--------------------
+
+.. list-table::
+
+   * - 宏
+     - 默认值
+     - 说明
+   * - ``RNDISH_HANDLE_POOL_SIZE``
+     - 1
+     - RNDIS 主机句柄数量上限

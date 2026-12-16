@@ -186,15 +186,15 @@ static void enum_completed_event_cb(usbd_handle_t *h, usbd_event_ctx_t *ctx)
     rndis_handle.write_comp_cb = rndis_write_comp_cb;
     if (ctx->enum_completed.link_speed == USB_SPEED_HIGH)
     {
-        rndis_handle.notify_ep = (const usb_desc_endpoint_t *)&config_desc_hs[37];
-        rndis_handle.in_ep = (const usb_desc_endpoint_t *)&config_desc_hs[53];
-        rndis_handle.out_ep = (const usb_desc_endpoint_t *)&config_desc_hs[60];
+        rndis_handle.notify_ep = (const usb_desc_endpoint_t *)&config_desc_hs[45];
+        rndis_handle.in_ep = (const usb_desc_endpoint_t *)&config_desc_hs[61];
+        rndis_handle.out_ep = (const usb_desc_endpoint_t *)&config_desc_hs[68];
     }
     else
     {
-        rndis_handle.notify_ep = (const usb_desc_endpoint_t *)&config_desc_fs[37];
-        rndis_handle.in_ep = (const usb_desc_endpoint_t *)&config_desc_fs[53];
-        rndis_handle.out_ep = (const usb_desc_endpoint_t *)&config_desc_fs[60];
+        rndis_handle.notify_ep = (const usb_desc_endpoint_t *)&config_desc_fs[45];
+        rndis_handle.in_ep = (const usb_desc_endpoint_t *)&config_desc_fs[61];
+        rndis_handle.out_ep = (const usb_desc_endpoint_t *)&config_desc_fs[68];
     }
     assert(rndisd_drv_open(&rndis_handle));
 }

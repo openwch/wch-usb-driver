@@ -23,8 +23,8 @@ extern "C" {
 /* @extern */
 extern const usb_desc_device_t device_desc;
 extern const usb_desc_qualifier_t qua_desc;
-extern const uint8_t config_desc_hs[67];
-extern const uint8_t config_desc_fs[67];
+extern const uint8_t config_desc_hs[75];
+extern const uint8_t config_desc_fs[75];
 
 #ifdef __cplusplus
 }

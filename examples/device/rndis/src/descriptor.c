@@ -18,9 +18,9 @@ const usb_desc_device_t device_desc = {
     .bLength = 0x12,
     .bDescriptorType = 0x01,
     .bcdUSB = 0x0200,
-    .bDeviceClass = USB_CLASS_WIRELESS_CONTROLLER,
-    .bDeviceSubClass = 0x00,
-    .bDeviceProtocol = 0x00,
+    .bDeviceClass = USB_CLASS_MISC,
+    .bDeviceSubClass = MISC_SUBCLASS_COMMON,
+    .bDeviceProtocol = MISC_PROTOCOL_IAD,
     .bMaxPacketSize0 = 0x40,
     .idVendor = 0x1A86,
     .idProduct = 0xFE37,
@@ -35,9 +35,9 @@ const usb_desc_qualifier_t qua_desc = {
     .bLength = 0x0A,
     .bDescriptorType = 0x06,
     .bcdUSB = 0x0200,
-    .bDeviceClass = USB_CLASS_WIRELESS_CONTROLLER,
-    .bDeviceSubClass = 0x00,
-    .bDeviceProtocol = 0x00,
+    .bDeviceClass = USB_CLASS_MISC,
+    .bDeviceSubClass = MISC_SUBCLASS_COMMON,
+    .bDeviceProtocol = MISC_PROTOCOL_IAD,
     .bMaxPacketSize0 = 0x40,
     .bNumConfigurations = 0x01,
     .bReserved = 0x00,
@@ -46,12 +46,21 @@ const usb_desc_qualifier_t qua_desc = {
 const uint8_t config_desc_hs[] = {
     0x09,                                 // bLength
     USB_DESC_CONFIGURATION,               // bDescriptorType (Configuration)
-    USB_U16_TO_U8_LSB(67),                // wTotalLength 67
+    USB_U16_TO_U8_LSB(75),                // wTotalLength 75
     0x02,                                 // bNumInterfaces 2
     0x01,                                 // bConfigurationValue
     0x00,                                 // iConfiguration (String Index)
     0x80,                                 // bmAttributes
     0x32,                                 // bMaxPower 100mA
+
+    0x08,                                 // bLength
+    USB_DESC_INTERFACE_ASSOCIATION,       // bDescriptorType
+    0x00,                                 // bFirstInterface
+    0x02,                                 // bInterfaceCount
+    USB_CLASS_WIRELESS_CONTROLLER,        // bFunctionClass
+    RNDIS_SUBCLASS,                       // bFunctionSubClass
+    RNDIS_PROTOCOL,                       // bFunctionProtocol
+    0x00,                                 // iFunction
 
     0x09,                                 // bLength
     USB_DESC_INTERFACE,                   // bDescriptorType (Interface)
@@ -120,12 +129,21 @@ const uint8_t config_desc_hs[] = {
 const uint8_t config_desc_fs[] = {
     0x09,                                 // bLength
     USB_DESC_CONFIGURATION,               // bDescriptorType (Configuration)
-    USB_U16_TO_U8_LSB(67),                // wTotalLength 67
+    USB_U16_TO_U8_LSB(75),                // wTotalLength 75
     0x02,                                 // bNumInterfaces 2
     0x01,                                 // bConfigurationValue
     0x00,                                 // iConfiguration (String Index)
     0x80,                                 // bmAttributes
     0x32,                                 // bMaxPower 100mA
+
+    0x08,                                 // bLength
+    USB_DESC_INTERFACE_ASSOCIATION,       // bDescriptorType
+    0x00,                                 // bFirstInterface
+    0x02,                                 // bInterfaceCount
+    USB_CLASS_WIRELESS_CONTROLLER,        // bFunctionClass
+    RNDIS_SUBCLASS,                       // bFunctionSubClass
+    RNDIS_PROTOCOL,                       // bFunctionProtocol
+    0x00,                                 // iFunction
 
     0x09,                                 // bLength
     USB_DESC_INTERFACE,                   // bDescriptorType (Interface)

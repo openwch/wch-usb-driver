@@ -14,7 +14,6 @@ INCLUDES += \
 	$(FAMILY_DIR)/sdk/Core \
 	$(FAMILY_DIR)/sdk/Debug \
 	$(FAMILY_DIR)/sdk/Peripheral/inc \
-	$(FAMILY_DIR)/board/eth_driver \
 	$(FAMILY_DIR)/board \
 	$(ROOT_DIR)/port/usbhs
 
@@ -29,7 +28,6 @@ SRC_DIR += \
 	$(FAMILY_DIR)/sdk/Core \
 	$(FAMILY_DIR)/sdk/Debug \
 	$(FAMILY_DIR)/sdk/Peripheral/src \
-	$(FAMILY_DIR)/board/eth_driver \
 	$(FAMILY_DIR)/board \
 	$(ROOT_DIR)/port/usbhs
 

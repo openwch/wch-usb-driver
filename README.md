@@ -69,6 +69,10 @@ wch-usb-driver/
 
    ```
    C:\MounRiver\MounRiver_Studio2\resources\app\resources\win32\others\Build_Tools\Make\bin
+   C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\components\WCH\OpenOCD\OpenOCD\bin
+   C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\components\WCH\Toolchain\arm-none-eabi-gcc\bin
+   C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\components\WCH\Toolchain\RISC-V Embedded GCC\bin
+   C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\components\WCH\Toolchain\RISC-V Embedded GCC12\bin
    C:\MounRiver\MounRiver_Studio2\resources\app\resources\win32\components\WCH\Toolchain\RISC-V Embedded GCC15\bin
    ```
 
@@ -78,6 +82,9 @@ wch-usb-driver/
 
    ```bash
    make -v
+   openocd -v
+   arm-none-eabi-gcc -v
+   riscv-wch-elf-gcc -v
    riscv32-wch-elf-gcc -v
    ```
 
@@ -97,10 +104,27 @@ wch-usb-driver/
     make all -j8 CHIP=ch32v205rct6
     ```
 
-3. 下载程序
+3. 烧录程序
 
-    - 输出文件位于 `examples/device/hid_km/build/<chip>/output/`，包含 `.elf`、`.bin`、`.hex`、`.lst` 及 `.map`。
-    - 可通过 `WCH-LinkUtility` 或 `WCHISPStudio` 工具烧录到单片机。
+    输出文件位于 `examples/device/hid_km/build/<chip>/output/`，包含 `.elf`、`.bin`、`.hex`、`.lst` 及 `.map`。可通过以下三种方式烧录：
+
+    - **WCH-LinkUtility**：连接 WCH-Link 与目标芯片，打开 WCH-LinkUtility，选择对应芯片，加载 `.hex` 或 `.bin` 文件进行烧录。
+    - **WCHISPStudio**：使用 WCHISPStudio 通过 USB ISP 方式烧录，按工具提示使芯片进入 ISP 模式，选择对应芯片，加载 `.hex` 或 `.bin` 文件进行下载。
+    - **命令行**：将 MounRiver Studio 自带的 OpenOCD 目录加入系统环境变量 `Path`（按实际安装位置调整）：
+
+      ```
+      C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\components\WCH\OpenOCD\OpenOCD\bin
+      ```
+
+      连接 WCH-Link 后执行：
+
+      ```bash
+      make flash -j8 CHIP=ch32v205rct6
+      ```
+
+      `flash` 目标会自动编译并调用 OpenOCD 烧录 `.hex` 文件，完成后校验并复位。ARM 芯片（如 ch32f20x 系列）自动使用 `wch-arm.cfg`，RISC-V 芯片自动使用 `wch-riscv.cfg`。
+
+      > **注意**：`examples/build.mk` 中的 `OPENOCD_CFG_DIR` 默认值仅为 MounRiver Studio 3 的典型安装路径，请按实际安装位置正确填写为包含 `wch-arm.cfg` 和 `wch-riscv.cfg` 的目录；路径错误会导致烧录失败。
 
 4. 清理:
 

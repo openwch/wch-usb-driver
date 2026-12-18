@@ -3,7 +3,7 @@
 ########################################
 
 # --- Check for CHIP Parameter ---
-ifneq ($(filter all, $(MAKECMDGOALS)),)
+ifneq ($(filter all flash, $(MAKECMDGOALS)),)
   ifndef CHIP
     $(error No 'CHIP' parameter provided, Usage: make all -j8 CHIP=ch32v205rct6)
   endif
@@ -67,6 +67,17 @@ OBJECT_FILES := \
 vpath %.S $(ASM_DIR)
 vpath %.c $(SRC_DIR)
 
+# --- OpenOCD Paths ---
+OPENOCD ?= openocd
+OPENOCD_CFG_DIR ?= C:/MounRiver/MounRiver_Studio3/resources/app/resources/win32/components/WCH/OpenOCD/OpenOCD/bin
+
+# --- Select OpenOCD Config by Architecture ---
+ifneq ($(findstring arm-,$(PREFIX)),)
+OPENOCD_CFG := wch-arm.cfg
+else
+OPENOCD_CFG := wch-riscv.cfg
+endif
+
 endif
 
 # --- Build Targets ---
@@ -76,6 +87,11 @@ all: $(BIN_FILE) $(HEX_FILE) $(LST_FILE)
 clear:
 	@rm -rf build
 	@echo "Clear complete!"
+
+# --- Flash Target ---
+flash: $(HEX_FILE)
+	@echo "[FLASH] $(HEX_FILE) -> $(CHIP)"
+	@$(OPENOCD) -s "$(OPENOCD_CFG_DIR)" -f "$(OPENOCD_CFG)" -c "program $(HEX_FILE) verify reset exit"
 
 # --- Compilation Rules ---
 $(BIN_FILE): $(ELF_FILE)
@@ -101,4 +117,4 @@ $(OBJECT_DIR)/%.o: %.S
 	@$(CC) $(CFLAGS) -MMD -MP -MF"$(@:%.o=%.d)" -c $< -o $@
 
 # --- Phony Targets ---
-.PHONY: all clear
+.PHONY: all clear flash

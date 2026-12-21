@@ -68,12 +68,12 @@ wch-usb-driver/
 1. 找到 MRS 安装目录（以默认安装路径为例，请按实际安装位置调整）：
 
    ```
-   C:\MounRiver\MounRiver_Studio2\resources\app\resources\win32\others\Build_Tools\Make\bin
+   C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\others\Build_Tools\Make\bin
    C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\components\WCH\OpenOCD\OpenOCD\bin
    C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\components\WCH\Toolchain\arm-none-eabi-gcc\bin
    C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\components\WCH\Toolchain\RISC-V Embedded GCC\bin
    C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\components\WCH\Toolchain\RISC-V Embedded GCC12\bin
-   C:\MounRiver\MounRiver_Studio2\resources\app\resources\win32\components\WCH\Toolchain\RISC-V Embedded GCC15\bin
+   C:\MounRiver\MounRiver_Studio3\resources\app\resources\win32\components\WCH\Toolchain\RISC-V Embedded GCC15\bin
    ```
 
 2. 打开 `设置 → 系统 → 关于 → 高级系统设置 → 环境变量`，在 "系统变量" 或 "用户变量" 中找到 `Path`，点击“编辑 → 新建”，分别将上面路径添加进去，然后一路确定保存。

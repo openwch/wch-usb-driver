@@ -1,0 +1,77 @@
+name: Build Examples
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      examples: ${{ steps.list.outputs.examples }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: List examples
+        id: list
+        run: |
+          examples=$(find examples -mindepth 3 -maxdepth 3 -name makefile -printf '%h\n' | sort)
+          json=$(printf '%s\n' "$examples" | jq -R . | jq -cs .)
+          echo "examples=$json" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        example: ${{ fromJSON(needs.prepare.outputs.examples) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install WCH MRS toolchain
+        run: |
+          cd ~
+          wget https://github.com/openwch/wch-usb-driver/releases/download/v1.0.0/MRS_Toolchain_Linux_X64_V240.tar.xz
+          tar -xJf MRS_Toolchain_Linux_X64_V240.tar.xz
+
+      - name: Build examples
+        run: |
+          export PATH="$HOME/Toolchain/arm-none-eabi-gcc/bin:$PATH"
+          export PATH="$HOME/Toolchain/RISC-V Embedded GCC/bin:$PATH"
+          export PATH="$HOME/Toolchain/RISC-V Embedded GCC12/bin:$PATH"
+          export PATH="$HOME/Toolchain/RISC-V Embedded GCC15/bin:$PATH"
+
+          example="${{ matrix.example }}"
+          chips=$(make -s --no-print-directory -C "$example" \
+            --eval='print-chips: ; @echo $(SUPPORTED_CHIPS)' print-chips)
+
+          echo "Building $example for: $chips"
+          log=$(mktemp)
+          failed=()
+          total=0
+
+          for chip in $chips; do
+            total=$((total + 1))
+            if make --no-print-directory -C "$example" all CHIP="$chip" -j"$(nproc)" >"$log" 2>&1; then
+              echo "PASS $example ($chip)"
+            else
+              echo "FAIL $example ($chip)"
+              echo "::group::$example ($chip)"
+              cat "$log"
+              echo "::endgroup::"
+              failed+=("$chip")
+            fi
+          done
+
+          echo "Built $total configuration(s) for $example, ${#failed[@]} failed."
+          if (( ${#failed[@]} > 0 )); then
+            echo "Failed chips: ${failed[*]}"
+            exit 1
+          fi

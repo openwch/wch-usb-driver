@@ -4,11 +4,19 @@
 * Version            : V1.1.0
 * Date               : 2026/12/14
 * Description        : Main program for MSC U-Disk example
+* Repository         : https://github.com/openwch/wch-usb-driver
+* Document           : https://openwch.github.io/wch-usb-driver
 *********************************************************************************
 * Copyright (c) 2026 Nanjing Qinheng Microelectronics Co., Ltd.
 * Attention: This software (modified or not) and binary are used for
 * microcontroller manufactured by Nanjing Qinheng Microelectronics.
 *******************************************************************************/
+
+/*
+ * @Note
+ * For detailed example program instructions, please refer to the driver 
+ * documentation: https://openwch.github.io/wch-usb-driver/master/demo.html
+ */
 
 /* @include*/
 #include <assert.h>

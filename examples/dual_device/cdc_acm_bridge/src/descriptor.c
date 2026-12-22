@@ -4,6 +4,8 @@
 * Version            : V1.1.0
 * Date               : 2026/12/14
 * Description        : USB descriptor for CDC-ACM Bridge example
+* Repository         : https://github.com/openwch/wch-usb-driver
+* Document           : https://openwch.github.io/wch-usb-driver
 *********************************************************************************
 * Copyright (c) 2026 Nanjing Qinheng Microelectronics Co., Ltd.
 * Attention: This software (modified or not) and binary are used for

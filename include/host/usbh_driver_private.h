@@ -274,11 +274,13 @@ typedef struct usbh_device
     uint8_t hub_addr;
     uint8_t hub_port;
     uint8_t enum_stage;
+    uint8_t enum_retry;
     uint8_t speed;
     uint8_t suspend_stage;
     uint8_t stall_stage;
     usb_endp_t stall_endp;
     uint16_t language_id;
+    uint32_t enum_tick;
     usbh_drv_dev_wakeup_cb wakeup_cb;
 
     /* Endpoint context */

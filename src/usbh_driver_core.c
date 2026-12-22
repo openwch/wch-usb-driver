@@ -34,6 +34,9 @@
 #define CTRL_XFER_TIMEOUT      1000
 #define SPLIT_MAX_RETRY        6
 #define SPLIT_ISO_OUT_MAX_SIZE 188
+#define ENUM_WAIT_POWER_STABLE 100
+#define ENUM_MAX_RETRY         10
+#define ENUM_RETRY_INTERVAL    20
 
 /* @enum */
 typedef enum
@@ -341,9 +344,23 @@ static void enum_ctrl_xfer_cb(void *handle, bool rst, const usb_setup_t *setup, 
 
     if (!rst)
     {
-        USB_LOGE("Device Handle %p: Enumeration control transfer failed at stage %d", dev, dev->enum_stage);
-        dev->enum_stage = ENUM_STAGE_ENUM_FAILED;
+        if ((dev->enum_stage == ENUM_STAGE_GET_EP0_SIZE || dev->enum_stage == ENUM_STAGE_GET_DEVICE_DESC) &&
+            dev->enum_retry < ENUM_MAX_RETRY)
+        {
+            dev->enum_retry++;
+            dev->enum_tick = usbh_drv_get_timestamp(dev->host);
+        }
+        else
+        {
+            USB_LOGE("Device Handle %p: Enumeration control transfer failed at stage %d", dev, dev->enum_stage);
+            dev->enum_retry = 0;
+            dev->enum_stage = ENUM_STAGE_ENUM_FAILED;
+        }
         return;
+    }
+    else
+    {
+        dev->enum_retry = 0;
     }
 
     switch (dev->enum_stage)
@@ -601,15 +618,31 @@ static void unbind_class_driver(usbh_handle_t *h, usbh_device_t *dev)
 
 static void device_enum_task(usbh_handle_t *h, usbh_device_t *dev)
 {
-    usbh_port_status_t port_status = {0};
+    if ((dev->enum_stage == ENUM_STAGE_GET_EP0_SIZE || dev->enum_stage == ENUM_STAGE_GET_DEVICE_DESC) &&
+        dev->enum_retry)
+    {
+        if (usbh_drv_get_timestamp(dev->host) - dev->enum_tick >= ENUM_RETRY_INTERVAL)
+        {
+            if (usbh_ctrl_xfer(dev, dev, &dev->ctrl_setup, &dev->dev_desc, CTRL_XFER_TIMEOUT, enum_ctrl_xfer_cb))
+            {
+                dev->enum_tick = usbh_drv_get_timestamp(dev->host);
+            }
+        }
+        return;
+    }
+
     switch (dev->enum_stage)
     {
     case ENUM_STAGE_IDLE:
-        usbh_device_reset(dev);
-        dev->enum_stage = ENUM_STAGE_RESET;
+        if (usbh_drv_get_timestamp(dev->host) - dev->enum_tick >= ENUM_WAIT_POWER_STABLE)
+        {
+            usbh_device_reset(dev);
+        }
         break;
 
     case ENUM_STAGE_RESET:
+    {
+        usbh_port_status_t port_status = {0};
         if (dev->hub_addr == 0)
         {
             h->root_get_status(h, &port_status);
@@ -684,6 +717,7 @@ static void device_enum_task(usbh_handle_t *h, usbh_device_t *dev)
             usbh_ctrl_xfer(dev, dev, request, &dev->dev_desc, CTRL_XFER_TIMEOUT, enum_ctrl_xfer_cb);
         }
         break;
+    }
 
     case ENUM_STAGE_BIND_DRIVER:
         if (bind_class_driver(h, dev, dev->config_desc))
@@ -1376,6 +1410,9 @@ void usbh_device_insert(usbh_handle_t *h, uint8_t hub_addr, uint8_t hub_port)
     usb_list_append((void **)&h->device_list, dev);
 
     USB_LOGI("Host Handle %p: Inserted device %p at hub_addr: %d, hub_port: %d", h, dev, hub_addr, hub_port);
+
+    /* Record the timestamp when the device is inserted */
+    dev->enum_tick = usbh_drv_get_timestamp(dev->host);
 }
 
 void usbh_device_remove(usbh_handle_t *h, uint8_t hub_addr, uint8_t hub_port)
@@ -1436,6 +1473,8 @@ void usbh_device_reset(usbh_device_t *dev)
 {
     if (!dev || dev->address == 0) return;
 
+    dev->enum_retry = 0;
+    dev->enum_tick = usbh_drv_get_timestamp(dev->host);
     dev->enum_stage = ENUM_STAGE_RESET;
     if (dev->hub_addr == 0)
     {

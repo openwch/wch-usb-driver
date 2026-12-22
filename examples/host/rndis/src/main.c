@@ -190,26 +190,26 @@ static void rndis_connect_change_cb(rndish_handle_t *rndis, bool connected)
 
 static void rndis_read_cb(rndish_handle_t *rndis, const void *buf, size_t len)
 {
-    size_t header_len = sizeof(ethernet_header_t);
-    if (len < header_len) return;
+    size_t offset, data_len;
+    if (!rndis_oob_parse(buf, len, &offset, &data_len)) return;
 
-    const ethernet_header_t *recv_eth = (const ethernet_header_t *)buf;
+    const uint8_t *frame = (const uint8_t *)buf + offset;
+    size_t header_len = sizeof(ethernet_header_t);
+    if (data_len < header_len) return;
+
+    const ethernet_header_t *recv_eth = (const ethernet_header_t *)frame;
     if (memcmp(recv_eth->dst_mac, local_mac_addr, 6) != 0 && memcmp(recv_eth->dst_mac, broadcast_addr, 6) != 0) return;
 
     switch (recv_eth->eth_type)
     {
     case NET_ETH_TYPE_ARP:
-        arp_protocol_process(buf + header_len, len - header_len);
+        arp_protocol_process(frame + header_len, data_len - header_len);
         break;
 
     case NET_ETH_TYPE_IPV4:
-        ipv4_protocol_process(buf + header_len, len - header_len);
+        ipv4_protocol_process(frame + header_len, data_len - header_len);
         break;
     }
-}
-
-static void rndis_write_cb(rndish_handle_t *rndis, const void *buf, size_t len)
-{
 }
 
 static void rndis_handle_update(rndish_handle_t *rndis)
@@ -299,7 +299,8 @@ int main(void)
             req_eth->eth_type = NET_ETH_TYPE_ARP;
 
             size_t frame_len = sizeof(ethernet_header_t) + sizeof(arp_header_t);
-            if (rndish_write(rndis, write_buf, frame_len, 0, rndis_write_cb))
+            size_t total_len;
+            if (rndis_oob_build(write_buf, frame_len, &total_len) && rndish_write(rndis, write_buf, total_len, 0, NULL))
             {
                 arp_stage = ETH_COMM_STAGE_REPLY;
             }
@@ -344,7 +345,9 @@ int main(void)
             memcpy(req_eth->src_mac, local_mac_addr, sizeof(req_eth->src_mac));
             req_eth->eth_type = NET_ETH_TYPE_IPV4;
 
-            if (rndish_write(rndis, write_buf, sizeof(ethernet_header_t) + ip_len, 0, rndis_write_cb))
+            size_t frame_len = sizeof(ethernet_header_t) + ip_len;
+            size_t total_len;
+            if (rndis_oob_build(write_buf, frame_len, &total_len) && rndish_write(rndis, write_buf, total_len, 0, NULL))
             {
                 ping_stage = ETH_COMM_STAGE_REPLY;
             }

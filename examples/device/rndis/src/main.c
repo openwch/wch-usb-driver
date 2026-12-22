@@ -223,8 +223,18 @@ static void rndis_transfer_handle(void)
 {
     if (rx_flag)
     {
-        /* Ethernet data buffer offset by the size of RNDIS header */
-        if (ethernet_write(rx_buf + sizeof(rndis_data_packet_t), rx_len))
+        size_t offset, data_len;
+        if (rndis_oob_parse(rx_buf, rx_len, &offset, &data_len))
+        {
+            /* Write the Ethernet data extracted from the RNDIS packet */
+            if (ethernet_write(rx_buf + offset, data_len))
+            {
+                rx_flag = false;
+                rx_len = 0;
+                rndisd_drv_read(&rndis_handle, rx_buf, sizeof(rx_buf));
+            }
+        }
+        else
         {
             rx_flag = false;
             rx_len = 0;
@@ -235,8 +245,8 @@ static void rndis_transfer_handle(void)
     if (!tx_flag)
     {
         /* Read data from Ethernet into the TX buffer, offset by the size of RNDIS header */
-        tx_len = ethernet_read(tx_buf + sizeof(rndis_data_packet_t), sizeof(tx_buf) - sizeof(rndis_data_packet_t));
-        if (tx_len > 0)
+        size_t len = ethernet_read(tx_buf + sizeof(rndis_data_packet_t), sizeof(tx_buf) - sizeof(rndis_data_packet_t));
+        if (len > 0 && rndis_oob_build(tx_buf, len, &tx_len))
         {
             tx_flag = true;
         }

@@ -59,6 +59,9 @@
    * - ``examples/dual_device/cdc_acm_bridge``
      - 双设备
      - 两个 CDC-ACM 实例间双向转发数据
+   * - ``examples/dual_device/rndis_bridge``
+     - 双设备
+     - 两个 RNDIS 实例间双向转发 RNDIS 数据包
 
 - ``board_init()`` 以 921600 波特率初始化串口，用于输出启动信息和运行日志。
 - ``CHIP`` 必须是示例支持的芯片，完整列表见 ``makefile`` 的 ``SUPPORTED_CHIPS`` 或 :doc:`supported_chips`。
@@ -179,7 +182,8 @@ RNDIS 网卡设备
 - 字符串描述符索引 1 为 ``wch.cn``，索引 2 为 ``RNDIS Example``，索引 3 为由 ``board_get_mac_address()`` 转换得到的 12 位大写十六进制 MAC 字符串。
 - 枚举完成后填写 ``rndisd_handle_t`` 并调用 ``rndisd_drv_open()``：控制接口 0、数据接口 1，MAC 地址取自 ``board_get_mac_address()``，并注册以太网初始化 / 反初始化、连接状态、链路速度和收发完成回调。
 - 以太网回调直接调用板级 ``ethernet_init()``、``ethernet_deinit()``、``ethernet_is_connected()`` 和 ``ethernet_get_link_speed()``，在 USB 主机与片上以太网之间桥接以太网帧。
-- 主机下发的帧经 RNDIS 数据 OUT 端点接收后，通过 ``ethernet_write()`` 写入片上以太网并重新发起读取；片上以太网收到的帧通过 ``ethernet_read()`` 读取后经 ``rndisd_drv_write()`` 发回主机，写完成前不读取下一帧。
+- 主机下发的数据经 RNDIS 数据 OUT 端点整包读入 ``rx_buf``，读取完成回调只保存长度；主循环调用 ``rndis_oob_parse()`` 解析数据包头并提取以太网帧，通过 ``ethernet_write()`` 写入片上以太网后重新发起读取，解析失败时丢弃该包并重新读取。
+- 片上以太网收到的帧通过 ``ethernet_read()`` 读入 ``tx_buf`` 中 RNDIS 数据包头之后的位置，调用 ``rndis_oob_build()`` 构造数据包头后以数据包总长度调用 ``rndisd_drv_write()`` 发回主机，写完成前不读取下一帧。
 - 主循环调用 ``ethernet_task()`` 并轮询片上以太网连接状态：状态变化时调用 ``rndisd_drv_connection_changed()``，通知发送成功后打印连接状态；连接建立后启动第一次读取。
 
 主机示例
@@ -299,8 +303,8 @@ RNDIS 网卡主机
 - 主循环中调用 ``usbh_drv_task()``、``hubh_drv_task()`` 和 ``rndish_drv_task()``，RNDIS 设备数量变化时打印新数量，使用第一个 RNDIS 设备的句柄。
 - RNDIS 句柄变化时打印设备 MAC 地址和链路速率，注册连接状态变化回调，并在设备已连接时发起 ARP 请求。
 - 本机 IP 固定为 ``192.168.1.2``，目标 IP 为 ``192.168.1.1``；目标 MAC 初始为空，通过广播 ARP 请求获取，收到 ARP 应答后打印目标 MAC。
-- 持续调用 ``rndish_read()`` 读取以太网帧；仅处理发往本机 MAC 或广播地址的 ARP 与 IPv4 报文，IPv4 仅处理发往本机 IP、无分片且校验和正确的 ICMP echo reply，收到后打印序号。
-- 发送缓冲区在 RNDIS 数据包头之后存放以太网帧，调用 ``rndish_write()`` 时传入以太网帧长度；连接状态变化时复位 ARP 与 ping 状态。
+- 持续调用 ``rndish_read()`` 读取原始 RNDIS 数据包，读取完成回调使用 ``rndis_oob_parse()`` 提取以太网帧；仅处理发往本机 MAC 或广播地址的 ARP 与 IPv4 报文，IPv4 仅处理发往本机 IP、无分片且校验和正确的 ICMP echo reply，收到后打印序号。
+- 发送缓冲区在 RNDIS 数据包头之后存放以太网帧，发送前调用 ``rndis_oob_build()`` 构造数据包头，再以数据包总长度调用 ``rndish_write()`` 且不设置写完成回调；连接状态变化时复位 ARP 与 ping 状态。
 - LED0 指示 RNDIS 设备存在，LED1 指示连接已建立。
 - 按键功能：
 
@@ -325,4 +329,16 @@ CDC-ACM 双向桥
 - 实例 0 收到的数据转发给实例 1，实例 1 收到的数据转发给实例 0，写完成后继续读取源实例。
 - LED0 指示实例 0 到实例 1 的转发，LED1 指示反方向；对应写入完成后熄灭。
 - 仅在对端完成枚举后转发，否则丢弃本次数据并重新启动读操作。
+- 要求芯片具备两个 USB 控制器，``USBD0_INDEX`` 与 ``USBD1_INDEX`` 不能相同。
+
+RNDIS 双向桥
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+示例目录：``examples/dual_device/rndis_bridge``。
+
+- 两个 USB 实例均枚举为 RNDIS 设备，控制接口 0、数据接口 1，VID/PID 为 ``0x1A86/0xFE51``；MAC 地址取自 ``board_get_mac_address()``，实例 1 将地址后 3 字节取反以区分两个实例。
+- 示例未接入物理以太网，``eth_is_connected`` 固定返回已连接，链路速率固定为 480 Mbps，初始化 / 反初始化回调不做实际操作。
+- 两个实例直接转发原始 RNDIS 数据包：实例 0 收到的数据包写入实例 1，实例 1 收到的数据包写入实例 0；写操作以完整数据包长度调用 ``rndisd_drv_write()``，无需解析或重建数据包头。
+- 每个实例维护 8 个 ``RNDISD_DATA_BUF_SIZE`` 字节的缓冲区和环形收发队列；读取完成回调推进读队列并立即发起下一次读取，待处理数据包达到 6 个时暂停读取，待处理数量降到 2 个及以下时恢复读取。
+- 主循环仅在两个实例均完成枚举后轮询转发队列；任一实例未完成枚举时，收到的数据包会被丢弃并重新发起读取。总线复位事件清除对应实例的枚举完成标志。
 - 要求芯片具备两个 USB 控制器，``USBD0_INDEX`` 与 ``USBD1_INDEX`` 不能相同。

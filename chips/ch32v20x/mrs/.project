@@ -25,29 +25,34 @@
 	</natures>
 	<linkedResources>
 		<link>
-			<name>Core</name>
-			<type>2</type>
-			<location>PARENT-4-PROJECT_LOC/SRC/Core</location>
+		<name>Core</name>
+		<type>2</type>
+		<location>PARENT-3-PROJECT_LOC/SRC/Core</location>
 		</link>
 		<link>
-			<name>Debug</name>
-			<type>2</type>
-			<location>PARENT-4-PROJECT_LOC/SRC/Debug</location>
+		<name>Debug</name>
+		<type>2</type>
+		<location>PARENT-3-PROJECT_LOC/SRC/Debug</location>
 		</link>
 		<link>
-			<name>Ld</name>
-			<type>2</type>
-			<location>PARENT-4-PROJECT_LOC/SRC/Ld</location>
+		<name>Ld</name>
+		<type>2</type>
+		<location>PARENT-3-PROJECT_LOC/SRC/Ld</location>
 		</link>
 		<link>
-			<name>Peripheral</name>
-			<type>2</type>
-			<location>PARENT-4-PROJECT_LOC/SRC/Peripheral</location>
+		<name>Peripheral</name>
+		<type>2</type>
+		<location>PARENT-3-PROJECT_LOC/SRC/Peripheral</location>
 		</link>
 		<link>
-			<name>Startup</name>
-			<type>2</type>
-			<location>PARENT-4-PROJECT_LOC/SRC/Startup</location>
+		<name>Startup</name>
+		<type>2</type>
+		<location>PARENT-3-PROJECT_LOC/SRC/Startup</location>
+		</link>
+		<link>
+		<name>wch-usb-driver</name>
+		<type>2</type>
+		<location>PARENT-2-PROJECT_LOC/wch-usb-driver</location>
 		</link>
 	</linkedResources>
 	<filteredResources>

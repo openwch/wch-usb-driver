@@ -24,27 +24,32 @@
     <link>
       <name>Core</name>
       <type>2</type>
-      <location>PARENT-4-PROJECT_LOC/SRC/Core</location>
+      <location>PARENT-3-PROJECT_LOC/SRC/Core</location>
     </link>
     <link>
       <name>Debug</name>
       <type>2</type>
-      <location>PARENT-4-PROJECT_LOC/SRC/Debug</location>
+      <location>PARENT-3-PROJECT_LOC/SRC/Debug</location>
     </link>
     <link>
       <name>Ld</name>
       <type>2</type>
-      <location>PARENT-4-PROJECT_LOC/SRC/Ld</location>
+      <location>PARENT-3-PROJECT_LOC/SRC/Ld</location>
     </link>
     <link>
       <name>Peripheral</name>
       <type>2</type>
-      <location>PARENT-4-PROJECT_LOC/SRC/Peripheral</location>
+      <location>PARENT-3-PROJECT_LOC/SRC/Peripheral</location>
     </link>
     <link>
       <name>Startup</name>
       <type>2</type>
-      <location>PARENT-4-PROJECT_LOC/SRC/Startup</location>
+      <location>PARENT-3-PROJECT_LOC/SRC/Startup</location>
+    </link>
+    <link>
+      <name>wch-usb-driver</name>
+      <type>2</type>
+      <location>PARENT-2-PROJECT_LOC/wch-usb-driver</location>
     </link>
   </linkedResources>
   <filteredResources>

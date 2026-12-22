@@ -9,13 +9,13 @@ TARGET_SERIES := $(if $(filter all,$(CHIP)),$(SERIES_LIST),$(CHIP))
 # --- Example Directories ---
 EXAMPLE_DIRS := $(sort $(patsubst %/makefile,%,$(wildcard ./examples/*/*/makefile)))
 
-make_evt:
+make_mrs:
 	@for chip in $(TARGET_SERIES); do \
-		python tools/gen_mrs_project.py $$chip evt/$$chip/USB/New; \
+		python tools/gen_mrs_project.py $$chip; \
 	done
 
-clear_evt:
-	@rm -rf evt
+clear_mrs:
+	@rm -rf mrs
 
 build_all:
 	@for dir in $(EXAMPLE_DIRS); do \
@@ -36,4 +36,4 @@ format:
 	@find $(FORMAT_DIRS) -type f \( -name '*.c' -o -name '*.h' \) -exec clang-format -i -style=file {} +
 	@echo "Format complete!"
 
-.PHONY: make_evt clear_evt build_all clear_all format
+.PHONY: make_mrs clear_mrs build_all clear_all format

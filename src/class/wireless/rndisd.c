@@ -411,24 +411,18 @@ static void ctrl_xfer_status(void *handle, const usb_setup_t *setup, void *buf, 
     }
 }
 
-static void xfer_callback(void *handle, usb_endp_t endp, void *buf, size_t len)
+static void read_callback(void *handle, usb_endp_t endp, void *buf, size_t len)
 {
     rndisd_handle_t *h = (rndisd_handle_t *)handle;
-    rndis_data_packet_t *data_pkt = (rndis_data_packet_t *)buf;
-    if (len >= sizeof(rndis_data_packet_t) && data_pkt->MessageType == RNDIS_PACKET_MSG &&
-        data_pkt->MessageLength == len)
-    {
-        if (USB_ENDP_DIR(endp))
-        {
-            h->tx_ok++;
-            if (h->write_comp_cb) h->write_comp_cb(h, (uint8_t *)buf + data_pkt->DataOffset + 8, data_pkt->DataLength);
-        }
-        else
-        {
-            h->rx_ok++;
-            if (h->read_comp_cb) h->read_comp_cb(h, (uint8_t *)buf + data_pkt->DataOffset + 8, data_pkt->DataLength);
-        }
-    }
+    h->rx_ok++;
+    if (h->read_comp_cb) h->read_comp_cb(h, buf, len);
+}
+
+static void write_callback(void *handle, usb_endp_t endp, void *buf, size_t len)
+{
+    rndisd_handle_t *h = (rndisd_handle_t *)handle;
+    h->tx_ok++;
+    if (h->write_comp_cb) h->write_comp_cb(h, buf, len);
 }
 
 bool rndisd_drv_open(rndisd_handle_t *rndisd)
@@ -443,8 +437,8 @@ bool rndisd_drv_open(rndisd_handle_t *rndisd)
 
     if (!usbd_register_itf_req_cb(rndisd->usbd_handle, rndisd, rndisd->ctrl_itf_num, &cbs)) goto unregister_itf;
     if (!usbd_endp_open(rndisd->usbd_handle, rndisd, rndisd->notify_ep, NULL)) goto close_notify_ep;
-    if (!usbd_endp_open(rndisd->usbd_handle, rndisd, rndisd->in_ep, xfer_callback)) goto close_in_ep;
-    if (!usbd_endp_open(rndisd->usbd_handle, rndisd, rndisd->out_ep, xfer_callback)) goto close_out_ep;
+    if (!usbd_endp_open(rndisd->usbd_handle, rndisd, rndisd->in_ep, write_callback)) goto close_in_ep;
+    if (!usbd_endp_open(rndisd->usbd_handle, rndisd, rndisd->out_ep, read_callback)) goto close_out_ep;
 
     rndisd->tx_ok = 0;
     rndisd->tx_err = 0;
@@ -497,19 +491,7 @@ bool rndisd_drv_read(rndisd_handle_t *rndisd, void *buf, size_t len)
 bool rndisd_drv_write(rndisd_handle_t *rndisd, const void *buf, size_t len)
 {
     if (!rndisd || usbd_endp_is_busy(rndisd->usbd_handle, rndisd->in_ep->bEndpointAddress)) return false;
-    rndis_data_packet_t *data_pkt = (rndis_data_packet_t *)buf;
-    data_pkt->MessageType = RNDIS_PACKET_MSG;
-    data_pkt->MessageLength = sizeof(rndis_data_packet_t) + len;
-    data_pkt->DataOffset = sizeof(rndis_data_packet_t) - 8;
-    data_pkt->DataLength = len;
-    data_pkt->OOBDataOffset = 0;
-    data_pkt->OOBDataLength = 0;
-    data_pkt->NumOOBDataElements = 0;
-    data_pkt->PerPacketInfoOffset = 0;
-    data_pkt->PerPacketInfoLength = 0;
-    data_pkt->VcHandle = 0;
-    data_pkt->Reserved = 0;
-    return usbd_endp_write(rndisd->usbd_handle, rndisd->in_ep->bEndpointAddress, buf, data_pkt->MessageLength);
+    return usbd_endp_write(rndisd->usbd_handle, rndisd->in_ep->bEndpointAddress, buf, len);
 }
 
 #endif // USB_CLASS_RNDISD_DRIVER_EN

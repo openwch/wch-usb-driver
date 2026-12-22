@@ -1598,7 +1598,7 @@ DFU 设备类驱动实现 USB 设备固件升级（Device Firmware Upgrade）类
 RNDIS类驱动
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-RNDIS 设备类驱动实现远程 NDIS（Remote NDIS）设备端，通过控制接口的封装命令处理 RNDIS 控制消息，并在数据端点上收发以太网帧。应用需填写 ``rndisd_handle_t`` 后调用 ``rndisd_drv_open()``，通常在 ``USBD_EVENT_ENUM_COMPLETED`` 回调中完成初始化。
+RNDIS 设备类驱动实现远程 NDIS（Remote NDIS）设备端，通过控制接口的封装命令处理 RNDIS 控制消息，并在数据端点上收发以太网帧。应用需填写 ``rndisd_handle_t`` 后调用 ``rndisd_drv_open()``，通常在 ``USBD_EVENT_ENUM_COMPLETED`` 回调中完成初始化。数据端点直接收发完整的 RNDIS 数据包，驱动不构造或解析数据包头，应用使用 ``rndis_oob_build()`` 构造发送数据包、使用 ``rndis_oob_parse()`` 解析接收数据包。
 
 驱动要求控制接口类为 ``USB_CLASS_WIRELESS_CONTROLLER``、子类为 ``RNDIS_SUBCLASS``、协议为 ``RNDIS_PROTOCOL``，数据接口类为 ``USB_CLASS_CDC_DATA``。应用需填写控制接口号 ``ctrl_itf_num`` 与数据接口号 ``data_itf_num``，驱动使用 ``ctrl_itf_num`` 注册接口控制请求回调。头文件定义 ``RNDISD_DATA_BUF_SIZE`` （1580），驱动将其用于 ``INITIALIZE_CMPLT`` 的 ``MaxTransferSize`` 与 ``OID_GEN_MAXIMUM_TOTAL_SIZE`` 的响应值，示例按该大小分配收发缓冲区。
 
@@ -1697,11 +1697,11 @@ RNDIS 设备类驱动实现远程 NDIS（Remote NDIS）设备端，通过控制�
       * - ``read_comp_cb``
         - ``void (*)(struct rndisd_handle *, void *, size_t)``
         - 否
-        - OUT 端点接收完成回调。``buf`` 指向接收缓冲区中位于 RNDIS 数据包头之后的以太网帧，``len`` 为帧长度。
+        - OUT 端点接收完成回调。``buf`` 指向接收缓冲区起始处保存的完整 RNDIS 数据包，``len`` 为包含 RNDIS 数据包头的总长度；应用可使用 ``rndis_oob_parse()`` 提取以太网帧。
       * - ``write_comp_cb``
         - ``void (*)(struct rndisd_handle *, const void *, size_t)``
         - 否
-        - IN 端点发送完成回调。``buf`` 指向发送缓冲区中位于 RNDIS 数据包头之后的以太网帧，``len`` 为帧长度。
+        - IN 端点发送完成回调。``buf`` 为发送缓冲区起始地址，``len`` 为包含 RNDIS 数据包头的总长度。
       * - ``comm_busy`` 等
         - —
         - —
@@ -1756,7 +1756,7 @@ RNDIS 设备类驱动实现远程 NDIS（Remote NDIS）设备端，通过控制�
 
 .. c:function:: bool rndisd_drv_read(rndisd_handle_t *rndisd, void *buf, size_t len)
 
-   从 RNDIS 数据 OUT 端点发起一次异步读取，接收主机发来的以太网帧。
+   从 RNDIS 数据 OUT 端点发起一次异步读取，接收主机发来的以太网帧。数据以完整 RNDIS 数据包形式读入 ``buf``，驱动不解析或校验数据包头，接收完成后直接调用 ``read_comp_cb`` 通知应用，由应用使用 ``rndis_oob_parse()`` 提取以太网帧。回调在 USB 中断上下文中执行。
 
    .. list-table::
 
@@ -1782,11 +1782,9 @@ RNDIS 设备类驱动实现远程 NDIS（Remote NDIS）设备端，通过控制�
       * - ``false``
         - 请求提交失败，如参数非法、端点忙或被 stall。
 
-   读取完成后驱动校验 RNDIS 数据包头，数据包合法时调用 ``read_comp_cb`` 通知应用。回调在 USB 中断上下文中执行。
-
 .. c:function:: bool rndisd_drv_write(rndisd_handle_t *rndisd, const void *buf, size_t len)
 
-   向 RNDIS 数据 IN 端点发起一次异步写入，向主机发送以太网帧。驱动直接在 ``buf`` 起始处填写 ``rndis_data_packet_t`` 数据包头（消息类型、总长度、数据偏移与数据长度），会覆盖 ``buf`` 的前 ``sizeof(rndis_data_packet_t)`` 字节。
+   向 RNDIS 数据 IN 端点发起一次异步写入，向主机发送以太网帧。``buf`` 需包含已构造好的完整 RNDIS 数据包，驱动不填写 ``rndis_data_packet_t`` 数据包头，直接按 ``len`` 发送；应用可使用 ``rndis_oob_build()`` 在缓冲区起始处构造数据包头。
 
    .. list-table::
 
@@ -1798,10 +1796,10 @@ RNDIS 设备类驱动实现远程 NDIS（Remote NDIS）设备端，通过控制�
         - RNDIS 类驱动句柄。
       * - ``buf``
         - ``const void *``
-        - 发送数据的缓冲区；以太网帧从偏移 ``sizeof(rndis_data_packet_t)`` 处开始存放，该偏移之前为数据包头预留空间。缓冲区在操作完成前必须保持有效。
+        - 发送数据的缓冲区，起始处为 ``rndis_data_packet_t`` 数据包头，其后为以太网帧，由应用预先构造。缓冲区在操作完成前必须保持有效。
       * - ``len``
         - ``size_t``
-        - 以太网帧长度，不含 RNDIS 数据包头。
+        - RNDIS 数据包总长度，包含 RNDIS 数据包头，不能为 0。
 
    .. list-table::
 
@@ -1812,7 +1810,7 @@ RNDIS 设备类驱动实现远程 NDIS（Remote NDIS）设备端，通过控制�
       * - ``false``
         - 句柄为空、端点忙或被 stall。
 
-   发送完成后驱动调用 ``write_comp_cb`` 通知应用。回调在 USB 中断上下文中执行。
+   发送完成后驱动调用 ``write_comp_cb`` 通知应用，回调中的 ``buf`` 为发送缓冲区首地址，``len`` 为发送的总长度。回调在 USB 中断上下文中执行。
 
 主机
 ----------------------------
@@ -4468,7 +4466,7 @@ DFU 主机类驱动实现 DFU 设备的主机端，完成 DFU 接口枚举、状
 RNDIS类驱动
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-RNDIS 主机类驱动实现远程 NDIS（Remote NDIS）设备的主机端，完成接口绑定、RNDIS 初始化、OID 查询与配置以及以太网帧的异步收发。典型使用流程如下：
+RNDIS 主机类驱动实现远程 NDIS（Remote NDIS）设备的主机端，完成接口绑定、RNDIS 初始化、OID 查询与配置以及以太网帧的异步收发。数据端点直接收发完整的 RNDIS 数据包，驱动不构造或解析数据包头，应用使用 ``rndis_oob_build()`` 构造发送数据包、使用 ``rndis_oob_parse()`` 解析接收数据包。典型使用流程如下：
 
 1. 调用 ``rndish_drv_open()`` 注册类驱动；
 2. 在主循环中调用 ``rndish_drv_task()`` 和 ``usbh_drv_task()``；
@@ -4504,7 +4502,7 @@ RNDIS 主机类驱动实现远程 NDIS（Remote NDIS）设备的主机端，完�
 
 .. c:type:: rndish_read_cb
 
-   读取完成回调函数类型，仅在传输成功且收到合法 RNDIS 数据包时调用，在主机任务上下文中执行。无返回值。
+   读取完成回调函数类型，仅在传输成功时调用，在主机任务上下文中执行。无返回值。
 
    .. list-table::
 
@@ -4516,10 +4514,10 @@ RNDIS 主机类驱动实现远程 NDIS（Remote NDIS）设备的主机端，完�
         - RNDIS 实例句柄。
       * - ``buf``
         - ``const void *``
-        - 接收缓冲区中位于 RNDIS 数据包头之后的以太网帧。
+        - 接收缓冲区起始处保存的完整 RNDIS 数据包，应用可使用 ``rndis_oob_parse()`` 提取以太网帧。
       * - ``len``
         - ``size_t``
-        - 以太网帧长度。
+        - RNDIS 数据包总长度，包含 RNDIS 数据包头。
 
 .. c:type:: rndish_write_cb
 
@@ -4535,10 +4533,10 @@ RNDIS 主机类驱动实现远程 NDIS（Remote NDIS）设备的主机端，完�
         - RNDIS 实例句柄。
       * - ``buf``
         - ``const void *``
-        - 发送缓冲区中位于 RNDIS 数据包头之后的以太网帧。
+        - 发送缓冲区起始处保存的完整 RNDIS 数据包。
       * - ``len``
         - ``size_t``
-        - 以太网帧长度，不含 RNDIS 数据包头。
+        - RNDIS 数据包总长度，包含 RNDIS 数据包头。
 
 .. c:function:: void rndish_drv_task(void)
 
@@ -4738,7 +4736,7 @@ RNDIS 主机类驱动实现远程 NDIS（Remote NDIS）设备的主机端，完�
 
 .. c:function:: bool rndish_read(rndish_handle_t *rndis, void *buf, size_t len, uint32_t timeout, rndish_read_cb cb)
 
-   从 RNDIS 实例发起一次异步读取，接收设备发来的以太网帧。数据以 RNDIS 数据包形式读入 ``buf``，完成后回调中的 ``buf`` 指向其中位于数据包头之后的以太网帧。
+   从 RNDIS 实例发起一次异步读取，接收设备发来的以太网帧。数据以完整 RNDIS 数据包形式读入 ``buf``，驱动不解析或校验数据包头，完成后回调中的 ``buf`` 为接收缓冲区首地址、``len`` 为收到的总长度，应用可使用 ``rndis_oob_parse()`` 提取以太网帧。
 
    .. list-table::
 
@@ -4770,11 +4768,11 @@ RNDIS 主机类驱动实现远程 NDIS（Remote NDIS）设备的主机端，完�
       * - ``false``
         - 句柄或缓冲区为空、``len`` 为 0、实例未连接、IN 端点忙或被 stall。
 
-   ``cb`` 仅在传输成功且数据包为合法 ``RNDIS_PACKET_MSG`` （``MessageLength`` 等于实际传输长度）时由类驱动调用；传输失败或数据包非法时不会调用。
+   ``cb`` 在传输成功后由类驱动调用；传输失败时不会调用。
 
-.. c:function:: bool rndish_write(rndish_handle_t *rndis, void *buf, size_t len, uint32_t timeout, rndish_write_cb cb)
+.. c:function:: bool rndish_write(rndish_handle_t *rndis, const void *buf, size_t len, uint32_t timeout, rndish_write_cb cb)
 
-   向 RNDIS 实例发起一次异步写入，发送以太网帧。驱动直接在 ``buf`` 起始处填写 ``rndis_data_packet_t`` 数据包头，并覆盖 ``buf`` 的前 ``sizeof(rndis_data_packet_t)`` 字节；以太网帧需从该偏移处开始存放。
+   向 RNDIS 实例发起一次异步写入，发送以太网帧。``buf`` 需包含已构造好的完整 RNDIS 数据包，驱动不填写 ``rndis_data_packet_t`` 数据包头，直接按 ``len`` 发送；应用可使用 ``rndis_oob_build()`` 在缓冲区起始处构造数据包头。
 
    .. list-table::
 
@@ -4785,11 +4783,11 @@ RNDIS 主机类驱动实现远程 NDIS（Remote NDIS）设备的主机端，完�
         - ``rndish_handle_t *``
         - RNDIS 实例句柄。
       * - ``buf``
-        - ``void *``
-        - 待发送数据的缓冲区，长度至少为 RNDIS 数据包头与帧长之和；缓冲区在操作完成前必须保持有效，且不能修改被驱动覆盖的头部区域。
+        - ``const void *``
+        - 待发送数据的缓冲区，起始处为 ``rndis_data_packet_t`` 数据包头，其后为以太网帧，由应用预先构造；缓冲区在操作完成前必须保持有效。
       * - ``len``
         - ``size_t``
-        - 以太网帧长度，不含 RNDIS 数据包头，不能为 0；含数据包头的总长度不应超过 ``rndish_get_maximum_total_size()`` 的返回值。
+        - RNDIS 数据包总长度，包含 RNDIS 数据包头，不能为 0；不应超过 ``rndish_get_maximum_total_size()`` 的返回值。
       * - ``timeout``
         - ``uint32_t``
         - 超时时间，单位为毫秒；为 0 表示不启用超时。
@@ -4806,4 +4804,4 @@ RNDIS 主机类驱动实现远程 NDIS（Remote NDIS）设备的主机端，完�
       * - ``false``
         - 句柄或缓冲区为空、``len`` 为 0、实例未连接、OUT 端点忙或被 stall。
 
-   ``cb`` 在发送成功后由类驱动调用。若完整 RNDIS 数据包长度恰为 OUT 端点最大包长的整数倍，驱动会自动追加零长度包，并在零长度包发送完成后调用回调，回调中的 ``len`` 仍为原始以太网帧长度；传输失败或设备断开时可能不会调用回调。
+   ``cb`` 在发送成功后由类驱动调用。若数据包总长度恰为 OUT 端点最大包长的整数倍，驱动会自动追加零长度包，并在零长度包发送完成后调用回调，回调中的 ``len`` 仍为数据包总长度；传输失败或设备断开时可能不会调用回调。

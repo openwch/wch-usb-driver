@@ -142,7 +142,7 @@ bool rndish_read(rndish_handle_t *rndis, void *buf, size_t len, uint32_t timeout
  * 
  * @return Operation result
  */
-bool rndish_write(rndish_handle_t *rndis, void *buf, size_t len, uint32_t timeout, rndish_write_cb cb);
+bool rndish_write(rndish_handle_t *rndis, const void *buf, size_t len, uint32_t timeout, rndish_write_cb cb);
 
 #ifdef __cplusplus
 }

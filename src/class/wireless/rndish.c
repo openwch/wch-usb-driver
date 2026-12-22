@@ -637,25 +637,13 @@ bool rndish_read(rndish_handle_t *rndis, void *buf, size_t len, uint32_t timeout
     return usbh_endp_read(rndis->dev, rndis->in_ep->bEndpointAddress, buf, len, timeout);
 }
 
-bool rndish_write(rndish_handle_t *rndis, void *buf, size_t len, uint32_t timeout, rndish_write_cb cb)
+bool rndish_write(rndish_handle_t *rndis, const void *buf, size_t len, uint32_t timeout, rndish_write_cb cb)
 {
     if (!rndis || !buf || len == 0 || !rndis->connect_status) return false;
     if (usbh_is_endp_xfering(rndis->dev, rndis->out_ep->bEndpointAddress)) return false;
-    rndis_data_packet_t *data_pkt = (rndis_data_packet_t *)buf;
-    data_pkt->MessageType = RNDIS_PACKET_MSG;
-    data_pkt->MessageLength = sizeof(rndis_data_packet_t) + len;
-    data_pkt->DataOffset = sizeof(rndis_data_packet_t) - 8;
-    data_pkt->DataLength = len;
-    data_pkt->OOBDataOffset = 0;
-    data_pkt->OOBDataLength = 0;
-    data_pkt->NumOOBDataElements = 0;
-    data_pkt->PerPacketInfoOffset = 0;
-    data_pkt->PerPacketInfoLength = 0;
-    data_pkt->VcHandle = 0;
-    data_pkt->Reserved = 0;
     rndis->write_cb = cb;
     rndis->write_timeout = timeout;
-    return usbh_endp_write(rndis->dev, rndis->out_ep->bEndpointAddress, buf, data_pkt->MessageLength, timeout);
+    return usbh_endp_write(rndis->dev, rndis->out_ep->bEndpointAddress, buf, len, timeout);
 }
 
 static rndish_handle_t *handle_alloc(void)
@@ -827,12 +815,7 @@ static void rndis_drv_read_cb(void *handle, bool rst, usb_endp_t endp, const voi
     rndish_handle_t *rndis = (rndish_handle_t *)handle;
     if (rst && rndis->read_cb)
     {
-        rndis_data_packet_t *data_pkt = (rndis_data_packet_t *)buf;
-        if (len >= sizeof(rndis_data_packet_t) && data_pkt->MessageType == RNDIS_PACKET_MSG &&
-            data_pkt->MessageLength == len)
-        {
-            rndis->read_cb(rndis, (uint8_t *)buf + data_pkt->DataOffset + 8, data_pkt->DataLength);
-        }
+        rndis->read_cb(rndis, buf, len);
     }
 }
 
@@ -848,8 +831,7 @@ static void rndis_drv_write_cb(void *handle, bool rst, usb_endp_t endp, const vo
         }
         else if (rndis->write_cb)
         {
-            rndis_data_packet_t *data_pkt = (rndis_data_packet_t *)buf;
-            rndis->write_cb(rndis, (uint8_t *)buf + data_pkt->DataOffset + 8, data_pkt->DataLength);
+            rndis->write_cb(rndis, buf, len ? len : rndis->write_len);
         }
     }
 }

@@ -193,6 +193,57 @@ typedef struct __attribute__((packed))
     uint32_t Reserved;
 } rndis_data_packet_t;
 
+/* @inline functions */
+
+/**
+ * @brief Build an out-of-band (OOB) data packet
+ * 
+ * @param buf The buffer to store the OOB data packet
+ * @param data_len The length of the data to include in the OOB packet
+ * @param total_len Pointer to store the total length of the OOB data packet
+ * 
+ * @return Operation result
+ */
+static inline bool rndis_oob_build(void *buf, size_t data_len, size_t *total_len)
+{
+    if (!buf || !total_len) return false;
+    rndis_data_packet_t *data_pkt = (rndis_data_packet_t *)buf;
+    data_pkt->MessageType = RNDIS_PACKET_MSG;
+    data_pkt->MessageLength = sizeof(rndis_data_packet_t) + data_len;
+    data_pkt->DataOffset = sizeof(rndis_data_packet_t) - 8;
+    data_pkt->DataLength = data_len;
+    data_pkt->OOBDataOffset = 0;
+    data_pkt->OOBDataLength = 0;
+    data_pkt->NumOOBDataElements = 0;
+    data_pkt->PerPacketInfoOffset = 0;
+    data_pkt->PerPacketInfoLength = 0;
+    data_pkt->VcHandle = 0;
+    data_pkt->Reserved = 0;
+    *total_len = data_pkt->MessageLength;
+    return true;
+}
+
+/**
+ * @brief Parse an out-of-band (OOB) data packet
+ * 
+ * @param buf The buffer containing the OOB data packet
+ * @param total_len The total length of the OOB data packet
+ * @param offset Pointer to store the offset of the data within the OOB packet
+ * @param data_len Pointer to store the length of the data within the OOB packet
+ * 
+ * @return Operation result
+ */
+static inline bool rndis_oob_parse(const void *buf, size_t total_len, size_t *offset, size_t *data_len)
+{
+    if (!buf || !offset || !data_len) return false;
+    rndis_data_packet_t *data_pkt = (rndis_data_packet_t *)buf;
+    if (total_len < sizeof(rndis_data_packet_t) || data_pkt->MessageLength != total_len) return false;
+    if (data_pkt->MessageType != RNDIS_PACKET_MSG) return false;
+    *offset = data_pkt->DataOffset + 8;
+    *data_len = data_pkt->DataLength;
+    return true;
+}
+
 #ifdef __cplusplus
 }
 #endif

@@ -608,12 +608,9 @@ static void ecm_drv_write_cb(void *handle, bool rst, usb_endp_t endp, const void
             ecm->write_len = len;
             usbh_endp_write(ecm->dev, ecm->out_ep->bEndpointAddress, buf, 0, ecm->write_timeout);
         }
-        else
+        else if (ecm->write_cb)
         {
-            if (ecm->write_cb)
-            {
-                ecm->write_cb(ecm, buf, len ? len : ecm->write_len);
-            }
+            ecm->write_cb(ecm, buf, len ? len : ecm->write_len);
         }
     }
 }

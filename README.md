@@ -44,6 +44,7 @@ wch-usb-driver/
 │   ├── build.mk                # 示例通用构建规则（含输出目录、编译与链接规则）
 │   ├── device/                 # 设备示例
 │   ├── dual_device/            # 双设备示例
+│   ├── dual_host/              # 双主机示例
 │   └── host/                   # 主机示例
 ├── include/                    # 对外头文件
 │   ├── class/<class>/          # 类驱动头文件

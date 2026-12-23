@@ -41,10 +41,10 @@
 static volatile bool enum_completed;
 static usbd_handle_t *usbd_handle;
 static rndisd_handle_t rndis_handle;
-static bool tx_flag;
-static bool rx_flag;
-static size_t tx_len;
-static size_t rx_len;
+static volatile bool tx_flag;
+static volatile bool rx_flag;
+static volatile size_t tx_len;
+static volatile size_t rx_len;
 static __attribute__((aligned(4))) uint8_t tx_buf[RNDISD_DATA_BUF_SIZE];
 static __attribute__((aligned(4))) uint8_t rx_buf[RNDISD_DATA_BUF_SIZE];
 
@@ -254,8 +254,10 @@ static void rndis_transfer_handle(void)
     {
         /* Read data from Ethernet into the TX buffer, offset by the size of RNDIS header */
         size_t len = ethernet_read(tx_buf + sizeof(rndis_data_packet_t), sizeof(tx_buf) - sizeof(rndis_data_packet_t));
-        if (len > 0 && rndis_oob_build(tx_buf, len, &tx_len))
+        size_t total_len;
+        if (len > 0 && rndis_oob_build(tx_buf, len, &total_len))
         {
+            tx_len = total_len;
             tx_flag = true;
         }
     }

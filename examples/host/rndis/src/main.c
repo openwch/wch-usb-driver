@@ -306,7 +306,7 @@ int main(void)
             memcpy(req_eth->src_mac, local_mac_addr, sizeof(req_eth->src_mac));
             req_eth->eth_type = NET_ETH_TYPE_ARP;
 
-            size_t frame_len = sizeof(ethernet_header_t) + sizeof(arp_header_t);
+            size_t frame_len = USB_MAX(sizeof(ethernet_header_t) + sizeof(arp_header_t), NET_ETH_MIN_LEN);
             size_t total_len;
             if (rndis_oob_build(write_buf, frame_len, &total_len) && rndish_write(rndis, write_buf, total_len, 0, NULL))
             {
@@ -353,7 +353,7 @@ int main(void)
             memcpy(req_eth->src_mac, local_mac_addr, sizeof(req_eth->src_mac));
             req_eth->eth_type = NET_ETH_TYPE_IPV4;
 
-            size_t frame_len = sizeof(ethernet_header_t) + ip_len;
+            size_t frame_len = USB_MAX(sizeof(ethernet_header_t) + ip_len, NET_ETH_MIN_LEN);
             size_t total_len;
             if (rndis_oob_build(write_buf, frame_len, &total_len) && rndish_write(rndis, write_buf, total_len, 0, NULL))
             {

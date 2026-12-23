@@ -29,7 +29,7 @@ const usb_desc_device_t device_desc = {
     .bcdDevice = USB_DRIVER_VERSION_NUMBER,
     .iManufacturer = 1,
     .iProduct = 2,
-    .iSerialNumber = 3,
+    .iSerialNumber = 0,
     .bNumConfigurations = 1,
 };
 

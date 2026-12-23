@@ -87,7 +87,7 @@ static void hid_get_report_cb(hidh_handle_t *hid, bool rst, void *buf, size_t le
     if (log_size + LOG_LINE_MAX > sizeof(log_buf)) return;
 
     char *line = log_buf + log_size;
-    log_size += snprintf(line, sizeof(log_buf) - log_size, "HID%u: report bytes:", (unsigned)index, (unsigned)len);
+    log_size += snprintf(line, sizeof(log_buf) - log_size, "HID%u: Get report %u bytes:", index, len);
     for (size_t i = 0; i < len; i++)
     {
         log_size += snprintf(log_buf + log_size, sizeof(log_buf) - log_size, " %02X", ((uint8_t *)buf)[i]);

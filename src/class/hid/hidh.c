@@ -55,13 +55,13 @@ typedef struct hidh_handle
     const hid_desc_hid_t *hid_desc;
     const usb_desc_endpoint_t *in_ep;
     const usb_desc_endpoint_t *out_ep;
-    size_t report_desc_len;
-    hidh_get_report_cb get_report_cb;
-    hidh_set_report_cb set_report_cb;
-    __attribute__((aligned(4))) uint8_t report_desc_buf[HIDH_REPORT_DESC_BUF_SIZE];
 
     /* Run-time context */
     uint8_t enum_stage;
+    hidh_get_report_cb get_report_cb;
+    hidh_set_report_cb set_report_cb;
+    size_t report_desc_len;
+    __attribute__((aligned(4))) uint8_t report_desc_buf[HIDH_REPORT_DESC_BUF_SIZE];
 } hidh_handle_t;
 
 /* @global */

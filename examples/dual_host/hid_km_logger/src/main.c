@@ -50,11 +50,14 @@
 #error "Not supported: USBH1_INDEX exceeds USB_COUNT"
 #endif
 
-#define MSC_LUN_INDEX   0
-#define MSC_SECTOR_SIZE 512
-#define LOG_DRIVE       "0:"
-#define LOG_FILE_PATH   "0:/km_log.txt"
-#define LOG_FLUSH_LOOPS 10000
+#define MSC_LUN_INDEX    0
+#define MSC_SECTOR_SIZE  512
+#define LOG_DRIVE        "0:"
+#define LOG_FILE_PATH    "0:/km_log.txt"
+#define LOG_FLUSH_LOOPS  10000
+#define LOG_FLUSH_MARGIN 1024
+#define MAX_REPORT_SIZE  128
+#define LOG_LINE_MAX     (64 + MAX_REPORT_SIZE * 3)
 
 /* @global */
 usbh_handle_t *usbh_handle0;
@@ -67,47 +70,40 @@ static msch_handle_t *log_tried;
 
 static char log_buf[4096];
 static size_t log_size;
-static uint32_t log_seq;
 static uint32_t log_loops;
+static __attribute__((aligned(4))) uint8_t report_buf[HIDH_HANDLE_POOL_SIZE][MAX_REPORT_SIZE];
 
-static void keyboard_changed_cb(hidh_keyboard_t *keyboard)
+static void hid_get_report_cb(hidh_handle_t *hid, bool rst, void *buf, size_t len)
 {
-    static const char *key_name_string[] = {
-        [HID_KEY_CODE_A] = "A", [HID_KEY_CODE_B] = "B", [HID_KEY_CODE_C] = "C", [HID_KEY_CODE_D] = "D",
-        [HID_KEY_CODE_E] = "E", [HID_KEY_CODE_F] = "F", [HID_KEY_CODE_G] = "G", [HID_KEY_CODE_H] = "H",
-        [HID_KEY_CODE_I] = "I", [HID_KEY_CODE_J] = "J", [HID_KEY_CODE_K] = "K", [HID_KEY_CODE_L] = "L",
-        [HID_KEY_CODE_M] = "M", [HID_KEY_CODE_N] = "N", [HID_KEY_CODE_O] = "O", [HID_KEY_CODE_P] = "P",
-        [HID_KEY_CODE_Q] = "Q", [HID_KEY_CODE_R] = "R", [HID_KEY_CODE_S] = "S", [HID_KEY_CODE_T] = "T",
-        [HID_KEY_CODE_U] = "U", [HID_KEY_CODE_V] = "V", [HID_KEY_CODE_W] = "W", [HID_KEY_CODE_X] = "X",
-        [HID_KEY_CODE_Y] = "Y", [HID_KEY_CODE_Z] = "Z", [HID_KEY_CODE_1] = "1", [HID_KEY_CODE_2] = "2",
-        [HID_KEY_CODE_3] = "3", [HID_KEY_CODE_4] = "4", [HID_KEY_CODE_5] = "5", [HID_KEY_CODE_6] = "6",
-        [HID_KEY_CODE_7] = "7", [HID_KEY_CODE_8] = "8", [HID_KEY_CODE_9] = "9", [HID_KEY_CODE_0] = "0",
-    };
+    (void)hid;
 
-    char *line = log_buf + log_size;
-    log_size += snprintf(line, sizeof(log_buf) - log_size, "%lu K led=%02X keys=[ ", log_seq++, keyboard->led_status);
+    size_t index = 0;
+    while (index < USB_ARRAY_SIZE(report_buf) && buf != report_buf[index]) index++;
 
-    for (size_t i = 0; i < USB_ARRAY_SIZE(keyboard->button_status_bitmap) * 32; i++)
+    if (index >= USB_ARRAY_SIZE(report_buf)) return;
+
+    if (!rst)
     {
-        if (!(keyboard->button_status_bitmap[i >> 5] & (1U << (i & 0x1F)))) continue;
-
-        if (i < USB_ARRAY_SIZE(key_name_string) && key_name_string[i])
-        {
-            log_size += snprintf(log_buf + log_size, sizeof(log_buf) - log_size, "%s ", key_name_string[i]);
-        }
+        printf("HID%u: Get report failed\r\n", (unsigned)index);
+        return;
     }
-    log_size += snprintf(log_buf + log_size, sizeof(log_buf) - log_size, "]\r\n");
-    printf("%s", line);
-    log_loops = 0;
-}
 
-static void mouse_changed_cb(hidh_mouse_status_t *status, hidh_mouse_change_t *change)
-{
+    if (len > MAX_REPORT_SIZE) len = MAX_REPORT_SIZE;
+    if (log_size + LOG_LINE_MAX > sizeof(log_buf)) return;
+
     char *line = log_buf + log_size;
-    log_size += snprintf(line, sizeof(log_buf) - log_size, "%lu M btn=%02X x=%ld y=%ld dx=%ld dy=%ld wheel=%ld\r\n",
-                         log_seq++, status->buttons, status->x, status->y, change->dx, change->dy, change->wheel);
+    log_size += snprintf(line, sizeof(log_buf) - log_size, "HID%u: Get report %u bytes:", (unsigned)index,
+                         (unsigned)len);
+    for (size_t i = 0; i < len; i++)
+    {
+        log_size += snprintf(log_buf + log_size, sizeof(log_buf) - log_size, " %02X", ((uint8_t *)buf)[i]);
+    }
+    log_size += snprintf(log_buf + log_size, sizeof(log_buf) - log_size, "\r\n");
     printf("%s", line);
     log_loops = 0;
+
+    /* Keep only the serial output when no log disk is attached */
+    if (log_msc == NULL) log_size = 0;
 }
 
 static void logger_attach(msch_handle_t *msc)
@@ -193,7 +189,7 @@ static void logger_task(void)
         log_loops++;
     }
 
-    if (log_msc != NULL && (log_size >= sizeof(log_buf) - 512 || (log_size > 0 && log_loops >= LOG_FLUSH_LOOPS)))
+    if (log_msc != NULL && (log_size >= sizeof(log_buf) - LOG_FLUSH_MARGIN || (log_size > 0 && log_loops >= LOG_FLUSH_LOOPS)))
     {
         logger_flush();
     }
@@ -216,9 +212,6 @@ int main(void)
     assert(hubh_drv_open(usbh_handle1));
     assert(hidh_drv_open(usbh_handle1));
 
-    hidh_register_keyboard_changed_cb(keyboard_changed_cb);
-    hidh_register_mouse_changed_cb(mouse_changed_cb);
-
     while (1)
     {
         usbh_drv_task(usbh_handle0);
@@ -226,6 +219,18 @@ int main(void)
         hubh_drv_task();
         msch_drv_task();
         hidh_drv_task();
+
+        /* Continuously get reports from all connected HID devices */
+        size_t hid_count = hidh_get_count();
+        for (size_t i = 0; i < hid_count && i < USB_ARRAY_SIZE(report_buf); i++)
+        {
+            hidh_handle_t *hid = hidh_get_handle(i);
+            if (hid)
+            {
+                hidh_get_report(hid, 0, report_buf[i], sizeof(report_buf[i]), 0, hid_get_report_cb);
+            }
+        }
+
         logger_task();
     }
 

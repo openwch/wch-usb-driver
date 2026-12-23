@@ -14,7 +14,7 @@
 
 /*
  * @Note
- * For detailed example program instructions, please refer to the driver 
+ * For detailed example program instructions, please refer to the driver
  * documentation: https://openwch.github.io/wch-usb-driver/master/demo.html
  */
 
@@ -23,7 +23,6 @@
 #include <string.h>
 
 #include "board.h"
-#include "led.h"
 
 #include "usb_driver.h"
 
@@ -38,46 +37,30 @@
 
 /* @global */
 static usbh_handle_t *usbh_handle;
+static __attribute__((aligned(4))) uint8_t report_buf[HIDH_HANDLE_POOL_SIZE][128];
 
-static void keyboard_changed_cb(hidh_keyboard_t *keyboard)
+static void hid_get_report_cb(hidh_handle_t *hid, bool rst, void *buf, size_t len)
 {
-    static const char *key_name_string[] = {
-        [HID_KEY_CODE_A] = "A", [HID_KEY_CODE_B] = "B", [HID_KEY_CODE_C] = "C", [HID_KEY_CODE_D] = "D",
-        [HID_KEY_CODE_E] = "E", [HID_KEY_CODE_F] = "F", [HID_KEY_CODE_G] = "G", [HID_KEY_CODE_H] = "H",
-        [HID_KEY_CODE_I] = "I", [HID_KEY_CODE_J] = "J", [HID_KEY_CODE_K] = "K", [HID_KEY_CODE_L] = "L",
-        [HID_KEY_CODE_M] = "M", [HID_KEY_CODE_N] = "N", [HID_KEY_CODE_O] = "O", [HID_KEY_CODE_P] = "P",
-        [HID_KEY_CODE_Q] = "Q", [HID_KEY_CODE_R] = "R", [HID_KEY_CODE_S] = "S", [HID_KEY_CODE_T] = "T",
-        [HID_KEY_CODE_U] = "U", [HID_KEY_CODE_V] = "V", [HID_KEY_CODE_W] = "W", [HID_KEY_CODE_X] = "X",
-        [HID_KEY_CODE_Y] = "Y", [HID_KEY_CODE_Z] = "Z", [HID_KEY_CODE_1] = "1", [HID_KEY_CODE_2] = "2",
-        [HID_KEY_CODE_3] = "3", [HID_KEY_CODE_4] = "4", [HID_KEY_CODE_5] = "5", [HID_KEY_CODE_6] = "6",
-        [HID_KEY_CODE_7] = "7", [HID_KEY_CODE_8] = "8", [HID_KEY_CODE_9] = "9", [HID_KEY_CODE_0] = "0",
-    };
+    size_t index = 0;
+    while (index < USB_ARRAY_SIZE(report_buf) && buf != report_buf[index]) index++;
 
-    printf("Keyboard led status %02X key status: [ ", keyboard->led_status);
-
-    for (size_t i = 0; i < USB_ARRAY_SIZE(keyboard->button_status_bitmap) * 32; i++)
+    if (!rst)
     {
-        if (i < USB_ARRAY_SIZE(key_name_string) && key_name_string[i] &&
-            (keyboard->button_status_bitmap[i >> 5] & (1 << (i & 0x1F))))
-        {
-            printf("%s ", key_name_string[i]);
-        }
+        printf("HID%u: Get report failed\n", index);
+        return;
     }
-    printf("]\n");
 
-    led_write(keyboard->led_status);
-}
-
-static void mouse_changed_cb(hidh_mouse_status_t *status, hidh_mouse_change_t *change)
-{
-    printf("Mouse status: buttons=%02X x=%5d y=%5d changed: dx=%+5d dy=%+5d wheel=%d\n", status->buttons, status->x,
-           status->y, change->dx, change->dy, change->wheel);
+    printf("HID%u: Get report %u bytes:", index, len);
+    for (size_t i = 0; i < len; i++)
+    {
+        printf(" %02X", ((uint8_t *)buf)[i]);
+    }
+    printf("\n");
 }
 
 int main(void)
 {
     board_init();
-    led_init();
 
     usbh_handle = (usbh_handle_t *)board_usb_init(USBH_INDEX, USB_MODE_HOST);
     assert(usbh_handle != NULL);
@@ -86,14 +69,30 @@ int main(void)
     assert(hubh_drv_open(usbh_handle));
     assert(hidh_drv_open(usbh_handle));
 
-    hidh_register_keyboard_changed_cb(keyboard_changed_cb);
-    hidh_register_mouse_changed_cb(mouse_changed_cb);
-
     while (1)
     {
         usbh_drv_task(usbh_handle);
         hubh_drv_task();
         hidh_drv_task();
+
+        /* Check for changes in the number of connected HID devices */
+        static size_t last_hid_count = 0;
+        size_t curr_hid_count = hidh_get_count();
+        if (curr_hid_count != last_hid_count)
+        {
+            printf("HID device count changed: %u -> %u\n", last_hid_count, curr_hid_count);
+            last_hid_count = curr_hid_count;
+        }
+
+        /* Continuously get reports from all connected HID devices */
+        for (size_t i = 0; i < curr_hid_count; i++)
+        {
+            hidh_handle_t *hid = hidh_get_handle(i);
+            if (hid)
+            {
+                hidh_get_report(hid, 0, report_buf[i], sizeof(report_buf[i]), 0, hid_get_report_cb);
+            }
+        }
     }
 
     return 0;

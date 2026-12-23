@@ -81,18 +81,8 @@ extern "C" {
 
 /* USB HID host class driver configuration macros */
 #ifdef USB_CLASS_HIDH_DRIVER_EN
-#define HIDH_KEYBOARD_EN
-#define HIDH_MOUSE_EN
-
-#define HIDH_KEYBOARD_MAX_COUNT    4
-#define HIDH_MOUSE_MAX_COUNT       4
-
-#define HIDH_HANDLE_POOL_SIZE      16
-#define HIDH_REPORT_ITEM_POOL_SIZE 64
-#define HIDH_MAX_INSTANCE_COUNT    8
-#define HIDH_REPORT_DESC_BUF_SIZE  512
-#define HIDH_GET_REPORT_BUF_SIZE   128
-#define HIDH_SET_REPORT_BUF_SIZE   128
+#define HIDH_HANDLE_POOL_SIZE     16
+#define HIDH_REPORT_DESC_BUF_SIZE 512
 #endif
 
 /* USB CDC-ACM host class driver configuration macros */
@@ -107,8 +97,9 @@ extern "C" {
 
 /* USB UAC host class driver configuration macros */
 #ifdef USB_CLASS_UACH_DRIVER_EN
-#define UACH_HANDLE_POOL_SIZE     2
-#define UACH_MAX_STREAM_ITF_COUNT 4
+#define UACH_HANDLE_POOL_SIZE             2
+#define UACH_MAX_STREAM_ITF_COUNT         4
+#define UACH_MAX_STREAM_ALT_SETTING_COUNT 4
 #endif
 
 /* USB MSC host class driver configuration macros */

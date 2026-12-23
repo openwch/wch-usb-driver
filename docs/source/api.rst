@@ -1941,7 +1941,60 @@ HUB 类驱动用于支持外部 USB HUB，使主机能够通过 HUB 端口连接
 HID类驱动
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-HID 主机类驱动完成 HID 设备的枚举、报表描述符解析和输入报表读取，并提供键盘、鼠标的通用解析结果。应用通过 ``hidh_drv_open()`` 注册驱动，并在主循环中调用 ``hidh_drv_task()``。键盘和鼠标功能分别通过 ``HIDH_KEYBOARD_EN`` 和 ``HIDH_MOUSE_EN`` 宏使能。
+HID 主机类驱动完成 HID 设备的枚举、报告描述符读取以及输入 / 输出报告的传输，不包含键盘、鼠标等具体设备类型的解析。应用通过 ``hidh_drv_open()`` 注册驱动，在主循环中调用 ``hidh_drv_task()``，然后使用 ``hidh_get_count()`` / ``hidh_get_handle()`` 获取已枚举的 HID 实例，并通过 ``hidh_get_report()`` / ``hidh_set_report()`` 发起异步报告传输。报告描述符可通过 ``hidh_get_report_desc()`` 获取，由应用自行解析。典型使用流程如下：
+
+1. 调用 ``hidh_drv_open()`` 注册类驱动；
+2. 在主循环中调用 ``usbh_drv_task()``、``hubh_drv_task()`` 和 ``hidh_drv_task()``；
+3. 通过 ``hidh_get_count()`` / ``hidh_get_handle()`` 获取已枚举的 HID 实例；
+4. 对每个实例调用 ``hidh_get_report()`` 读取输入报告，需要输出报告时调用 ``hidh_set_report()``。
+
+.. c:type:: hidh_handle_t
+
+   HID 主机实例句柄，类型不透明。由类驱动在设备绑定后创建，设备枚举完成后可通过 ``hidh_get_handle()`` 获取。
+
+.. c:type:: hidh_get_report_cb
+
+   读取报告完成回调函数类型。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``hid``
+        - ``hidh_handle_t *``
+        - HID 实例句柄。
+      * - ``rst``
+        - ``bool``
+        - 为 ``true`` 表示读取成功；为 ``false`` 表示传输失败、超时或端点返回 STALL。
+      * - ``buf``
+        - ``void *``
+        - 接收报告数据的缓冲区，即调用 ``hidh_get_report()`` 时传入的缓冲区。
+      * - ``len``
+        - ``size_t``
+        - 实际读取的字节数；读取失败时无意义。
+
+.. c:type:: hidh_set_report_cb
+
+   设置报告完成回调函数类型。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``hid``
+        - ``hidh_handle_t *``
+        - HID 实例句柄。
+      * - ``rst``
+        - ``bool``
+        - 为 ``true`` 表示发送成功；为 ``false`` 表示传输失败、超时或端点返回 STALL。
+      * - ``buf``
+        - ``void *``
+        - 发送报告数据的缓冲区，即调用 ``hidh_set_report()`` 时传入的缓冲区。
+      * - ``len``
+        - ``size_t``
+        - 实际发送的字节数；发送失败时无意义。
 
 .. c:function:: bool hidh_drv_open(usbh_handle_t *h)
 
@@ -1967,7 +2020,7 @@ HID 主机类驱动完成 HID 设备的枚举、报表描述符解析和输入�
 
 .. c:function:: void hidh_drv_task(void)
 
-   HID 类驱动任务处理函数，处理 HID 设备枚举和输入报表读取。若使能了键盘 / 鼠标功能，该函数还会更新键盘、鼠标状态并触发相应回调。应用需在主循环中周期性调用。该函数无参数、无返回值。
+   HID 类驱动任务处理函数，完成 HID 设备的 ``SET_IDLE`` 请求、报告描述符读取和端点打开，枚举失败时解除设备绑定。驱动不会主动读取输入报告，也不解析键盘、鼠标等设备数据，报告传输由应用调用 ``hidh_get_report()`` / ``hidh_set_report()`` 发起。应用需在主循环中周期性调用。该函数无参数、无返回值。
 
 .. c:function:: bool hidh_drv_close(usbh_handle_t *h)
 
@@ -1991,158 +2044,139 @@ HID 主机类驱动完成 HID 设备的枚举、报表描述符解析和输入�
       * - ``false``
         - 注销失败。
 
-键盘
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. c:function:: size_t hidh_get_count(void)
 
-.. c:struct:: hidh_keyboard_t
-
-   键盘当前状态。
+   获取已完成枚举的 HID 实例数量。
 
    .. list-table::
 
-      * - 成员
+      * - 返回值
+        - 说明
+      * - 实例数量
+        - 已完成枚举的 HID 实例数量。
+      * - ``0``
+        - 未连接 HID 设备。
+
+.. c:function:: hidh_handle_t *hidh_get_handle(size_t index)
+
+   按索引获取已枚举的 HID 实例句柄。索引按设备枚举完成顺序从 0 开始编号，设备断开或重新枚举后索引可能变化。
+
+   .. list-table::
+
+      * - 参数
         - 类型
         - 说明
-      * - ``led_status``
+      * - ``index``
+        - ``size_t``
+        - 实例索引，从 0 开始。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 实例句柄
+        - 索引有效时返回对应的 ``hidh_handle_t *``。
+      * - ``NULL``
+        - 索引无效。
+
+.. c:function:: uint8_t *hidh_get_report_desc(hidh_handle_t *hid, size_t *len)
+
+   获取 HID 实例在枚举时读取的报告描述符。驱动仅保存报告描述符原始数据，不进行解析，应用可自行解析。返回的指针指向驱动内部缓冲区，在设备解绑前有效，应用不应修改其内容。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``hid``
+        - ``hidh_handle_t *``
+        - HID 实例句柄。
+      * - ``len``
+        - ``size_t *``
+        - 用于返回报告描述符长度，不能为 ``NULL``。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 报告描述符指针
+        - 参数有效时返回指向报告描述符数据的指针。
+      * - ``NULL``
+        - 参数非法。
+
+.. c:function:: bool hidh_get_report(hidh_handle_t *hid, uint8_t report_id, void *buf, size_t len, uint32_t timeout, hidh_get_report_cb cb)
+
+   从 HID 实例发起一次异步输入报告读取。若实例带中断 IN 端点，则通过该端点读取，此时忽略 ``report_id``，报告数据按设备发送的原始内容写入 ``buf``；否则通过控制传输发送 ``GET_REPORT`` 请求（报告类型为 Input），``report_id`` 写入请求的 ``wValue`` 低字节。完成后调用 ``cb``。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``hid``
+        - ``hidh_handle_t *``
+        - HID 实例句柄。
+      * - ``report_id``
         - ``uint8_t``
-        - LED 状态位图：bit0 为 Num Lock，bit1 为 Caps Lock，bit2 为 Scroll Lock。主机会将该状态发送给键盘。
-      * - ``button_status_bitmap``
-        - ``uint32_t[256 / 32]``
-        - 按键状态位图，以 HID 键盘用法码为位索引，置位表示按下。
-
-.. c:var:: hidh_keyboard_t hidh_keyboard
-
-   键盘全局状态，由 ``hidh_drv_task()`` 更新。多个键盘的状态会合并到该变量中。
-
-.. c:type:: hidh_keyboard_changed_cb
-
-   键盘状态变化回调函数类型。回调由 ``hidh_drv_task()`` 在其任务上下文中调用。无返回值。
-
-   .. list-table::
-
-      * - 参数
-        - 类型
-        - 说明
-      * - ``keyboard``
-        - ``hidh_keyboard_t *``
-        - 指向全局 ``hidh_keyboard``。
-
-.. c:function:: void hidh_register_keyboard_changed_cb(hidh_keyboard_changed_cb cb)
-
-   注册键盘状态变化回调。重复注册会替换原有回调。该函数无返回值。
-
-   .. list-table::
-
-      * - 参数
-        - 类型
-        - 说明
+        - 报告 ID，仅在使用控制传输读取时使用。
+      * - ``buf``
+        - ``void *``
+        - 接收报告数据的缓冲区，在传输完成前须保持有效。
+      * - ``len``
+        - ``size_t``
+        - 期望读取的最大字节数，不能为 0。
+      * - ``timeout``
+        - ``uint32_t``
+        - 超时时间，单位为毫秒；为 0 表示不启用超时。
       * - ``cb``
-        - ``hidh_keyboard_changed_cb``
-        - 回调函数；传入 ``NULL`` 等价于注销。
-
-.. c:function:: void hidh_unregister_keyboard_changed_cb(void)
-
-   注销键盘状态变化回调。该函数无参数、无返回值。
-
-.. c:function:: bool hidh_keyboard_get_key_status(uint8_t key_code)
-
-   查询指定按键是否按下。
-
-   .. list-table::
-
-      * - 参数
-        - 类型
-        - 说明
-      * - ``key_code``
-        - ``uint8_t``
-        - HID 键盘码，可使用 ``hid_key_code_t`` 中的 ``HID_KEY_CODE_*`` 值。
+        - ``hidh_get_report_cb``
+        - 读取完成回调；可为 ``NULL``。
 
    .. list-table::
 
       * - 返回值
         - 说明
       * - ``true``
-        - 按键处于按下状态。
+        - 请求提交成功。
       * - ``false``
-        - 按键未按下。
+        - 参数非法，或对应端点 / 控制传输正忙。
 
-鼠标
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. c:function:: bool hidh_set_report(hidh_handle_t *hid, uint8_t report_id, const void *buf, size_t len, uint32_t timeout, hidh_set_report_cb cb)
 
-.. c:struct:: hidh_mouse_status_t
-
-   鼠标当前状态。
+   向 HID 实例发起一次异步输出报告发送。若实例带中断 OUT 端点，则通过该端点发送，此时忽略 ``report_id``，``buf`` 中的数据按原始内容发送；否则通过控制传输发送 ``SET_REPORT`` 请求（报告类型为 Output），``report_id`` 写入请求的 ``wValue`` 低字节。完成后调用 ``cb``。
 
    .. list-table::
 
-      * - 成员
+      * - 参数
         - 类型
         - 说明
-      * - ``buttons``
+      * - ``hid``
+        - ``hidh_handle_t *``
+        - HID 实例句柄。
+      * - ``report_id``
         - ``uint8_t``
-        - 按键位图，bit0 对应按键 1。
-      * - ``x``
+        - 报告 ID，仅在使用控制传输发送时使用。
+      * - ``buf``
+        - ``const void *``
+        - 待发送报告数据的缓冲区，在传输完成前须保持有效。
+      * - ``len``
+        - ``size_t``
+        - 待发送的字节数，不能为 0。
+      * - ``timeout``
         - ``uint32_t``
-        - 累积的 X 方向位置。初始为 0，按相对位移累加，最小值为 0。
-      * - ``y``
-        - ``uint32_t``
-        - 累积的 Y 方向位置。初始为 0，按相对位移累加，最小值为 0。
-
-.. c:struct:: hidh_mouse_change_t
-
-   本次任务处理周期内的鼠标变化量。
-
-   .. list-table::
-
-      * - 成员
-        - 类型
-        - 说明
-      * - ``dx``
-        - ``int32_t``
-        - X 方向位移增量。
-      * - ``dy``
-        - ``int32_t``
-        - Y 方向位移增量。
-      * - ``wheel``
-        - ``int32_t``
-        - 滚轮增量。
-
-.. c:var:: hidh_mouse_status_t hidh_mouse_status
-
-   鼠标全局状态，由 ``hidh_drv_task()`` 更新。多个鼠标的状态会合并到该变量中。
-
-.. c:type:: hidh_mouse_changed_cb
-
-   鼠标状态变化回调函数类型。回调由 ``hidh_drv_task()`` 在其任务上下文中调用。无返回值。
-
-   .. list-table::
-
-      * - 参数
-        - 类型
-        - 说明
-      * - ``status``
-        - ``hidh_mouse_status_t *``
-        - 指向全局 ``hidh_mouse_status``。
-      * - ``change``
-        - ``hidh_mouse_change_t *``
-        - 自上次任务以来的变化量。
-
-.. c:function:: void hidh_register_mouse_changed_cb(hidh_mouse_changed_cb cb)
-
-   注册鼠标状态变化回调。重复注册会替换原有回调。该函数无返回值。
-
-   .. list-table::
-
-      * - 参数
-        - 类型
-        - 说明
+        - 超时时间，单位为毫秒；为 0 表示不启用超时。
       * - ``cb``
-        - ``hidh_mouse_changed_cb``
-        - 回调函数；传入 ``NULL`` 等价于注销。
+        - ``hidh_set_report_cb``
+        - 发送完成回调；可为 ``NULL``。
 
-.. c:function:: void hidh_unregister_mouse_changed_cb(void)
+   .. list-table::
 
-   注销鼠标状态变化回调。该函数无参数、无返回值。
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 参数非法，或对应端点 / 控制传输正忙。
 
 CDC-ACM类驱动
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~

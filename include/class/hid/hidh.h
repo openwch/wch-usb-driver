@@ -18,13 +18,18 @@
 /* @include */
 #include "usb_define.h"
 #include "class/hid/hid.h"
-#include "class/hid/hidh_keyboard.h"
-#include "class/hid/hidh_mouse.h"
 #include "host/usbh_driver_public.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* @typedef */
+typedef struct hidh_handle hidh_handle_t;
+
+/* @function pointer */
+typedef void (*hidh_get_report_cb)(hidh_handle_t *hid, bool rst, void *buf, size_t len);
+typedef void (*hidh_set_report_cb)(hidh_handle_t *hid, bool rst, void *buf, size_t len);
 
 /* @function declarations */
 
@@ -51,6 +56,62 @@ bool hidh_drv_open(usbh_handle_t *h);
  * @return Operation result
  */
 bool hidh_drv_close(usbh_handle_t *h);
+
+/**
+ * @brief Get the number of USB HID host driver instances
+ * 
+ * @return The number of USB HID host driver instances
+ */
+size_t hidh_get_count(void);
+
+/**
+ * @brief Get the USB HID host driver handle by index
+ * 
+ * @param index The index of the USB HID host driver instance
+ * 
+ * @return HID instance handle, or NULL if the index is invalid
+ */
+hidh_handle_t *hidh_get_handle(size_t index);
+
+/**
+ * @brief Get the report descriptor of the USB HID host driver instance
+ * 
+ * @param hid HID instance handle
+ * @param len Pointer to store the length of the report descriptor
+ * 
+ * @return Pointer to the report descriptor, or NULL if not available
+ */
+uint8_t *hidh_get_report_desc(hidh_handle_t *hid, size_t *len);
+
+/**
+ * @brief Get a report from the USB HID host driver instance
+ * 
+ * @param hid HID instance handle
+ * @param report_id Report ID
+ * @param buf Buffer to store the report data
+ * @param len Length of the report data
+ * @param timeout Timeout for the operation in milliseconds
+ * @param cb Callback function to be called when the operation is complete
+ * 
+ * @return Operation result
+ */
+bool hidh_get_report(hidh_handle_t *hid, uint8_t report_id, void *buf, size_t len, uint32_t timeout,
+                     hidh_get_report_cb cb);
+
+/**
+ * @brief Set a report for the USB HID host driver instance
+ * 
+ * @param hid HID instance handle
+ * @param report_id Report ID
+ * @param buf Buffer containing the report data
+ * @param len Length of the report data
+ * @param timeout Timeout for the operation in milliseconds
+ * @param cb Callback function to be called when the operation is complete
+ * 
+ * @return Operation result
+ */
+bool hidh_set_report(hidh_handle_t *hid, uint8_t report_id, const void *buf, size_t len, uint32_t timeout,
+                     hidh_set_report_cb cb);
 
 #ifdef __cplusplus
 }

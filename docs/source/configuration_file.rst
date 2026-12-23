@@ -44,10 +44,6 @@
      - 使能 HUB 主机类驱动
    * - ``USB_CLASS_HIDH_DRIVER_EN``
      - 使能 HID 主机类驱动
-   * - ``HIDH_KEYBOARD_EN``
-     - 使能 HID 主机键盘解析，依赖 ``USB_CLASS_HIDH_DRIVER_EN``
-   * - ``HIDH_MOUSE_EN``
-     - 使能 HID 主机鼠标解析，依赖 ``USB_CLASS_HIDH_DRIVER_EN``
    * - ``USB_CLASS_CDCH_ACM_DRIVER_EN``
      - 使能 CDC-ACM 主机类驱动
    * - ``USB_CLASS_CDCH_ECM_DRIVER_EN``
@@ -138,30 +134,12 @@ HID 主机类参数
    * - 宏
      - 默认值
      - 说明
-   * - ``HIDH_KEYBOARD_MAX_COUNT``
-     - 1
-     - 键盘实例数量上限
-   * - ``HIDH_MOUSE_MAX_COUNT``
-     - 1
-     - 鼠标实例数量上限
    * - ``HIDH_HANDLE_POOL_SIZE``
      - 1
      - HID 主机句柄数量上限
-   * - ``HIDH_REPORT_ITEM_POOL_SIZE``
-     - 32
-     - 报告描述符解析项池大小
-   * - ``HIDH_MAX_INSTANCE_COUNT``
-     - 5
-     - 单个 HID 句柄可挂载的实例数量
    * - ``HIDH_REPORT_DESC_BUF_SIZE``
      - 512
      - 报告描述符缓冲区大小
-   * - ``HIDH_GET_REPORT_BUF_SIZE``
-     - 128
-     - GET_REPORT 缓冲区大小
-   * - ``HIDH_SET_REPORT_BUF_SIZE``
-     - 128
-     - SET_REPORT 缓冲区大小
 
 CDC-ACM 主机类参数
 --------------------

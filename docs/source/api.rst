@@ -2079,9 +2079,9 @@ HID 主机类驱动完成 HID 设备的枚举、报告描述符读取以及输�
       * - ``NULL``
         - 索引无效。
 
-.. c:function:: uint8_t *hidh_get_report_desc(hidh_handle_t *hid, size_t *len)
+.. c:function:: const uint8_t *hidh_get_report_desc(hidh_handle_t *hid, size_t *len)
 
-   获取 HID 实例在枚举时读取的报告描述符。驱动仅保存报告描述符原始数据，不进行解析，应用可自行解析。返回的指针指向驱动内部缓冲区，在设备解绑前有效，应用不应修改其内容。
+   获取 HID 实例在枚举时读取的报告描述符。驱动仅保存报告描述符原始数据，不进行解析，应用可自行解析。返回的指针指向驱动内部缓冲区，在设备解绑前有效。
 
    .. list-table::
 

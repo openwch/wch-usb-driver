@@ -81,7 +81,7 @@ hidh_handle_t *hidh_get_handle(size_t index);
  * 
  * @return Pointer to the report descriptor, or NULL if not available
  */
-uint8_t *hidh_get_report_desc(hidh_handle_t *hid, size_t *len);
+const uint8_t *hidh_get_report_desc(hidh_handle_t *hid, size_t *len);
 
 /**
  * @brief Get a report from the USB HID host driver instance

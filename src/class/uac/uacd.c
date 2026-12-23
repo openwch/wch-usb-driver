@@ -1,8 +1,8 @@
 /********************************** (C) COPYRIGHT *******************************
 * File Name          : uacd.c
 * Author             : WCH
-* Version            : V1.1.0
-* Date               : 2026/12/14
+* Version            : V1.1.1
+* Date               : 2026/12/23
 * Description        : USB UAC device class driver
 * Repository         : https://github.com/openwch/wch-usb-driver
 * Document           : https://openwch.github.io/wch-usb-driver

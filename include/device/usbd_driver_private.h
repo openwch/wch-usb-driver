@@ -1,8 +1,8 @@
 /********************************** (C) COPYRIGHT *******************************
 * File Name          : usbd_driver_private.h
 * Author             : WCH
-* Version            : V1.1.0
-* Date               : 2026/12/14
+* Version            : V1.1.1
+* Date               : 2026/12/23
 * Description        : USB device core private header file
 * Repository         : https://github.com/openwch/wch-usb-driver
 * Document           : https://openwch.github.io/wch-usb-driver

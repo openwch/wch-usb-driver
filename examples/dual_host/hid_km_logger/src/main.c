@@ -1,8 +1,8 @@
 /********************************** (C) COPYRIGHT *******************************
 * File Name          : main.c
 * Author             : WCH
-* Version            : V1.1.0
-* Date               : 2026/12/14
+* Version            : V1.1.1
+* Date               : 2026/12/23
 * Description        : Main program for HID Keyboard and Mouse Logger example
 * Repository         : https://github.com/openwch/wch-usb-driver
 * Document           : https://openwch.github.io/wch-usb-driver

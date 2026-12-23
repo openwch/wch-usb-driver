@@ -1,8 +1,8 @@
 /********************************** (C) COPYRIGHT *******************************
 * File Name          : ethernet.c
 * Author             : WCH
-* Version            : V1.1.0
-* Date               : 2026/12/14
+* Version            : V1.1.1
+* Date               : 2026/12/23
 * Description        : Ethernet driver board support package
 *********************************************************************************
 * Copyright (c) 2026 Nanjing Qinheng Microelectronics Co., Ltd.

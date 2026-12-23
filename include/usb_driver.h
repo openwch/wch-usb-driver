@@ -1,8 +1,8 @@
 /********************************** (C) COPYRIGHT *******************************
 * File Name          : usb_driver.h
 * Author             : WCH
-* Version            : V1.1.0
-* Date               : 2026/12/14
+* Version            : V1.1.1
+* Date               : 2026/12/23
 * Description        : USB driver header file
 * Repository         : https://github.com/openwch/wch-usb-driver
 * Document           : https://openwch.github.io/wch-usb-driver
@@ -66,8 +66,8 @@ extern "C" {
 #endif
 
 /* @define */
-#define USB_DRIVER_VERSION_STRING "v1.1.0"
-#define USB_DRIVER_VERSION_NUMBER 0x0110
+#define USB_DRIVER_VERSION_STRING "v1.1.1"
+#define USB_DRIVER_VERSION_NUMBER 0x0111
 
 #ifdef __cplusplus
 }

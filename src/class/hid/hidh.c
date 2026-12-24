@@ -44,7 +44,6 @@ typedef enum
 } enum_stage_t;
 
 /* @struct */
-
 typedef struct hidh_handle
 {
     struct hidh_handle *next;

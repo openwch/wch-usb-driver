@@ -32,27 +32,4 @@ SRC_DIR += \
 CFLAGS += \
 	-mcpu=cortex-m3 \
 	-mthumb \
-	-mthumb-interwork \
-	-Os \
-	-fmessage-length=0 \
-	-fsigned-char \
-	-ffunction-sections \
-	-fdata-sections \
-	-fno-common \
-	-Wunused \
-	-Wuninitialized \
-	-g \
-	-std=gnu11 \
-	$(addprefix -I,$(INCLUDES)) \
-	$(addprefix -L,$(LIB_DIR))
-
-# --- Linker Flags ---
-LDFLAGS += \
-	$(CFLAGS) \
-	-nostartfiles \
-	-Xlinker \
-	--gc-sections \
-	-Wl,--print-memory-usage \
-	-Wl,-Map,$(MAP_FILE) \
-	--specs=nano.specs \
-	--specs=nosys.specs
+	-mthumb-interwork

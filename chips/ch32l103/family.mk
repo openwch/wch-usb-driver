@@ -36,28 +36,8 @@ CFLAGS += \
 	-march=rv32imac_xw \
 	-mabi=ilp32 \
 	-msmall-data-limit=8 \
-	-msave-restore \
-	-Os \
-	-fmessage-length=0 \
-	-fsigned-char \
-	-ffunction-sections \
-	-fdata-sections \
-	-fno-common \
-	-Wunused \
-	-Wuninitialized \
-	-g \
-	-std=gnu11 \
-	$(addprefix -I,$(INCLUDES)) \
-	$(addprefix -L,$(LIB_DIR))
+	-msave-restore
 
 # --- Linker Flags ---
 LDFLAGS += \
-	$(CFLAGS) \
-	-nostartfiles \
-	-Xlinker \
-	--gc-sections \
-	-Wl,--print-memory-usage \
-	-Wl,-Map,$(MAP_FILE) \
-	--specs=nano.specs \
-	--specs=nosys.specs \
 	-T "$(FAMILY_DIR)/sdk/Ld/Link.ld"

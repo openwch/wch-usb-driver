@@ -94,6 +94,12 @@ flash: $(HEX_FILE)
 	@echo "[FLASH] $(HEX_FILE) -> $(CHIP)"
 	@$(OPENOCD) -s "$(OPENOCD_CFG_DIR)" -f "$(OPENOCD_CFG)" -c "program $(HEX_FILE) verify reset exit"
 
+# --- Build All Supported Chips ---
+all_chips:
+	@for chip in $(SUPPORTED_CHIPS); do \
+		$(MAKE) --no-print-directory all CHIP=$$chip; \
+	done
+
 # --- Compilation Rules ---
 $(BIN_FILE): $(ELF_FILE)
 	@$(OBJCOPY) -Obinary $< $(BIN_FILE)
@@ -118,4 +124,4 @@ $(OBJECT_DIR)/%.o: %.S
 	@$(CC) $(CFLAGS) -MMD -MP -MF"$(@:%.o=%.d)" -c $< -o $@
 
 # --- Phony Targets ---
-.PHONY: all clear flash
+.PHONY: all clear flash all_chips

@@ -194,12 +194,12 @@ static void enum_completed_event_cb(usbd_handle_t *h, usbd_event_ctx_t *ctx)
         endps[5] = (const usb_desc_endpoint_t *)&config_desc_fs[53];
     }
     assert(ch372d_drv_open(&ch372_handle));
-    assert(ch372d_drv_endpoint_append(&ch372_handle, endps[0]));
-    assert(ch372d_drv_endpoint_append(&ch372_handle, endps[1]));
-    assert(ch372d_drv_endpoint_append(&ch372_handle, endps[2]));
-    assert(ch372d_drv_endpoint_append(&ch372_handle, endps[3]));
-    assert(ch372d_drv_endpoint_append(&ch372_handle, endps[4]));
-    assert(ch372d_drv_endpoint_append(&ch372_handle, endps[5]));
+    assert(ch372d_drv_endp_append(&ch372_handle, endps[0]));
+    assert(ch372d_drv_endp_append(&ch372_handle, endps[1]));
+    assert(ch372d_drv_endp_append(&ch372_handle, endps[2]));
+    assert(ch372d_drv_endp_append(&ch372_handle, endps[3]));
+    assert(ch372d_drv_endp_append(&ch372_handle, endps[4]));
+    assert(ch372d_drv_endp_append(&ch372_handle, endps[5]));
 
     /* Start the first read operation */
     ch372d_drv_read(&ch372_handle, endps[1], xfer_bufs[0], USB_ARRAY_SIZE(xfer_bufs[0]));

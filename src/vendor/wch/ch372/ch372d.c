@@ -40,7 +40,7 @@ bool ch372d_drv_open(ch372d_handle_t *ch372d)
     return true;
 }
 
-bool ch372d_drv_endpoint_append(ch372d_handle_t *ch372d, const usb_desc_endpoint_t *desc)
+bool ch372d_drv_endp_append(ch372d_handle_t *ch372d, const usb_desc_endpoint_t *desc)
 {
     if (!ch372d || !ch372d->usbd_handle || !desc) return false;
     if (usbd_endp_open(ch372d->usbd_handle, ch372d, desc,

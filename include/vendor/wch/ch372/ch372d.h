@@ -62,7 +62,7 @@ bool ch372d_drv_open(ch372d_handle_t *ch372d);
  * 
  * @return Operation result
  */
-bool ch372d_drv_endpoint_append(ch372d_handle_t *ch372d, const usb_desc_endpoint_t *desc);
+bool ch372d_drv_endp_append(ch372d_handle_t *ch372d, const usb_desc_endpoint_t *desc);
 
 /**
  * @brief Read data from the USB CH372 device vendor driver instance

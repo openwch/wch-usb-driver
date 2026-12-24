@@ -1,6 +1,6 @@
 # wch-usb-driver
 
-本项目是面向沁恒（WCH）RISC-V 与 ARM Cortex-M3 微控制器的轻量级 USB 协议栈，提供统一的设备（Device）与主机（Host）驱动框架。
+本项目是面向沁恒（WCH）RISC-V 与 ARM Cortex-M3 微控制器的轻量级 USB 协议栈，提供统一的设备（Device）与主机（Host）驱动框架。驱动库使用 C 语言实现，遵循 C11 标准（ISO/IEC 9899:2011）。
 
 ## 项目文档
 

@@ -59,6 +59,18 @@
    * - ``USB_CLASS_RNDISH_DRIVER_EN``
      - 使能 RNDIS 主机类驱动
 
+厂商驱动使能
+--------------------
+
+.. list-table::
+
+   * - 宏
+     - 说明
+   * - ``USB_VENDOR_CH372D_DRIVER_EN``
+     - 使能 CH372 设备厂商驱动
+   * - ``USB_VENDOR_CH372H_DRIVER_EN``
+     - 使能 CH372 主机厂商驱动
+
 日志
 --------------------
 
@@ -239,3 +251,15 @@ RNDIS 主机类参数
    * - ``RNDISH_HANDLE_POOL_SIZE``
      - 1
      - RNDIS 主机句柄数量上限
+
+CH372 主机厂商参数
+--------------------
+
+.. list-table::
+
+   * - 宏
+     - 默认值
+     - 说明
+   * - ``CH372H_HANDLE_POOL_SIZE``
+     - 1
+     - CH372 主机句柄数量上限

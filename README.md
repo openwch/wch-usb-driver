@@ -13,7 +13,7 @@
 ![协议栈分层逻辑示意图](docs/source/chart/逻辑示意图.png)
 
 - **应用层**：实现实际业务逻辑处理，如键盘扫描、鼠标光感读取、串口数据透传。
-- **驱动层**：实现 USB 标准协议处理，包括 HID、CDC、UAC、UVC、MSC、DFU、RNDIS 类驱动、设备核心驱动与主机核心驱动。
+- **驱动层**：实现 USB 标准协议处理，包括 HID、CDC、UAC、UVC、MSC、DFU、RNDIS 类驱动、CH372 厂商驱动、设备核心驱动与主机核心驱动。
 - **接口层**：实现 USB IP 硬件接口适配，支持 USBHS 与 USBFS。
 
 ## 支持的芯片
@@ -33,33 +33,35 @@
 
 ```
 wch-usb-driver/
-├── chips/                      # 芯片层：SDK、板级支持包与构建配置
+├── chips/                        # 芯片层：SDK、板级支持包与构建配置
 │   └── <family>/
-│       ├── board/              # 板级支持包（BSP）：时钟、中断、USB 实例初始化
-│       ├── sdk/                # 厂商 SDK：Core / Debug / Peripheral / Startup / Ld
-│       ├── <chip>.mk           # 芯片级构建配置
-│       └── family.mk           # 系列级构建配置
-├── docs/                       # 项目文档
-├── examples/                   # 应用层：示例工程
-│   ├── build.mk                # 示例通用构建规则（含输出目录、编译与链接规则）
-│   ├── device/                 # 设备示例
-│   ├── dual_device/            # 双设备示例
-│   ├── dual_host/              # 双主机示例
-│   └── host/                   # 主机示例
-├── include/                    # 对外头文件
-│   ├── class/<class>/          # 类驱动头文件
-│   ├── device/                 # 设备驱动头文件：public 供应用使用，private 供驱动内部与移植层使用
-│   ├── host/                   # 主机驱动头文件：public 供应用使用，private 供驱动内部与移植层使用
-│   ├── usb_define.h            # USB 协议定义文件
-│   └── usb_driver.h            # 驱动总入口头文件：统一包含各头文件
-├── port/                       # 移植层：USB 控制器寄存器操作
-├── src/                        # 核心层：与硬件无关的协议实现
-│   ├── class/<class>/          # 类驱动实现
-│   ├── usbd_driver_core.c      # 设备驱动
-│   └── usbh_driver_core.c      # 主机驱动
-├── .clang-format               # 代码格式化规则
-├── .vscode/settings.json       # VS Code 头文件路径与宏定义配置
-└── README.md                   # 项目说明文件
+│       ├── board/                # 板级支持包（BSP）：时钟、中断、USB 实例初始化
+│       ├── sdk/                  # 厂商 SDK：Core / Debug / Peripheral / Startup / Ld
+│       ├── <chip>.mk             # 芯片级构建配置
+│       └── family.mk             # 系列级构建配置
+├── docs/                         # 项目文档
+├── examples/                     # 应用层：示例工程
+│   ├── build.mk                  # 示例通用构建规则（含输出目录、编译与链接规则）
+│   ├── device/                   # 设备示例
+│   ├── dual_device/              # 双设备示例
+│   ├── dual_host/                # 双主机示例
+│   └── host/                     # 主机示例
+├── include/                      # 对外头文件
+│   ├── class/<class>/            # 类驱动头文件
+│   ├── device/                   # 设备驱动头文件：public 供应用使用，private 供驱动内部与移植层使用
+│   ├── host/                     # 主机驱动头文件：public 供应用使用，private 供驱动内部与移植层使用
+│   ├── vendor/<vendor>/<vendor>/ # 厂商驱动头文件
+│   ├── usb_define.h              # USB 协议定义文件
+│   └── usb_driver.h              # 驱动总入口头文件：统一包含各头文件
+├── port/                         # 移植层：USB 控制器寄存器操作
+├── src/                          # 核心层：与硬件无关的协议实现
+│   ├── class/<class>/            # 类驱动实现
+│   ├── vendor/<vendor>/<vendor>/ # 厂商驱动实现
+│   ├── usbd_driver_core.c        # 设备驱动
+│   └── usbh_driver_core.c        # 主机驱动
+├── .clang-format                 # 代码格式化规则
+├── .vscode/settings.json         # VS Code 头文件路径与宏定义配置
+└── README.md                     # 项目说明文件
 ```
 
 ## 快速开始

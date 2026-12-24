@@ -1812,6 +1812,156 @@ RNDIS 设备类驱动实现远程 NDIS（Remote NDIS）设备端，通过控制�
 
    发送完成后驱动调用 ``write_comp_cb`` 通知应用，回调中的 ``buf`` 为发送缓冲区首地址，``len`` 为发送的总长度。回调在 USB 中断上下文中执行。
 
+CH372厂商驱动
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+CH372 设备厂商驱动用于实现 CH372 厂商自定义设备。设备类为厂商特定类（``USB_CLASS_VENDOR_SPECIFIC``），子类与协议均为 ``0xFF``，VID/PID 为 ``CH372_VID``（``0x1A86``）/ ``CH372_PID``（``0x5537``）；相关常量定义于 ``include/vendor/wch/ch372/ch372.h``。典型使用流程如下：
+
+1. 在 ``USBD_EVENT_ENUM_COMPLETED`` 事件回调中填写 ``ch372d_handle_t``，设置 ``usbd_handle``、``itf_num`` 和收发完成回调；
+2. 调用 ``ch372d_drv_open()`` 打开驱动；
+3. 为每个需要使用的端点调用 ``ch372d_drv_endp_append()``；
+4. 通过 ``ch372d_drv_read()`` / ``ch372d_drv_write()`` 异步收发数据。
+
+.. c:struct:: ch372d_handle_t
+
+   CH372 设备厂商驱动句柄。各成员由应用在调用 ``ch372d_drv_open()`` 前填写。
+
+   .. list-table::
+
+      * - 成员
+        - 类型
+        - 必选
+        - 说明
+      * - ``usbd_handle``
+        - ``usbd_handle_t *``
+        - 是
+        - 关联的设备核心驱动句柄。
+      * - ``itf_num``
+        - ``uint8_t``
+        - 是
+        - CH372 接口号。当前驱动仅保存该字段，不注册接口控制请求回调。
+      * - ``read_comp_cb``
+        - ``void (*)(struct ch372d_handle *, usb_endp_t, void *, size_t)``
+        - 否
+        - OUT 端点接收完成回调。``endp`` 为完成传输的端点地址，``buf`` 为接收缓冲区起始地址，``len`` 为实际接收字节数。回调在 USB 中断上下文中执行。
+      * - ``write_comp_cb``
+        - ``void (*)(struct ch372d_handle *, usb_endp_t, const void *, size_t)``
+        - 否
+        - IN 端点发送完成回调。``endp`` 为完成传输的端点地址，``buf`` 为发送缓冲区起始地址，``len`` 为实际发送字节数。回调在 USB 中断上下文中执行。
+
+.. c:function:: bool ch372d_drv_open(ch372d_handle_t *ch372d)
+
+   打开 CH372 设备厂商驱动。该函数检查句柄与关联的设备核心驱动句柄是否有效，不打开端点，也不注册接口请求回调；端点需在之后通过 ``ch372d_drv_endp_append()`` 逐个追加。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``ch372d``
+        - ``ch372d_handle_t *``
+        - CH372 厂商驱动句柄。``usbd_handle`` 必须有效。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 打开成功。
+      * - ``false``
+        - ``ch372d`` 为空或 ``usbd_handle`` 为空。
+
+.. c:function:: bool ch372d_drv_endp_append(ch372d_handle_t *ch372d, const usb_desc_endpoint_t *desc)
+
+   按端点描述符打开一个 CH372 端点并关联到驱动实例。驱动根据 ``bEndpointAddress`` 的方向选择完成回调：IN 端点使用 ``write_comp_cb``，OUT 端点使用 ``read_comp_cb``。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``ch372d``
+        - ``ch372d_handle_t *``
+        - CH372 厂商驱动句柄。
+      * - ``desc``
+        - ``const usb_desc_endpoint_t *``
+        - 端点描述符，``bEndpointAddress`` 的端点号不能为 0。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 端点打开成功。
+      * - ``false``
+        - 参数非法或端点打开失败。
+
+.. c:function:: bool ch372d_drv_read(ch372d_handle_t *ch372d, const usb_desc_endpoint_t *desc, void *buf, size_t len)
+
+   从指定 OUT 端点发起一次异步读取，等待主机下发数据。接收完成后由驱动调用 ``read_comp_cb`` 通知应用。``buf`` 在操作完成前必须保持有效。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``ch372d``
+        - ``ch372d_handle_t *``
+        - CH372 厂商驱动句柄，必须有效。
+      * - ``desc``
+        - ``const usb_desc_endpoint_t *``
+        - OUT 端点描述符，驱动使用其中的 ``bEndpointAddress``，必须有效。
+      * - ``buf``
+        - ``void *``
+        - 接收数据的缓冲区。
+      * - ``len``
+        - ``size_t``
+        - 期望读取的最大字节数。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 请求提交失败，如句柄为空或端点号为 0。
+
+.. c:function:: bool ch372d_drv_write(ch372d_handle_t *ch372d, const usb_desc_endpoint_t *desc, const void *buf, size_t len)
+
+   向指定 IN 端点发起一次异步写入，向主机发送数据。发送完成后由驱动调用 ``write_comp_cb`` 通知应用。``buf`` 在操作完成前必须保持有效。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``ch372d``
+        - ``ch372d_handle_t *``
+        - CH372 厂商驱动句柄，必须有效。
+      * - ``desc``
+        - ``const usb_desc_endpoint_t *``
+        - IN 端点描述符，驱动使用其中的 ``bEndpointAddress``，必须有效。
+      * - ``buf``
+        - ``const void *``
+        - 待发送数据的缓冲区。
+      * - ``len``
+        - ``size_t``
+        - 待发送数据的字节数。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 请求提交失败，如参数非法或端点忙（上一次发送尚未完成）。
+
+.. note::
+
+   ``read_comp_cb`` 与 ``write_comp_cb`` 在 USB 中断上下文中执行，回调内应避免耗时操作；回调中可继续调用 ``ch372d_drv_read()`` / ``ch372d_drv_write()`` 发起下一轮传输。
+
 主机
 ----------------------------
 
@@ -4839,3 +4989,231 @@ RNDIS 主机类驱动实现远程 NDIS（Remote NDIS）设备的主机端，完�
         - 句柄或缓冲区为空、``len`` 为 0、实例未连接、OUT 端点忙或被 stall。
 
    ``cb`` 在发送成功后由类驱动调用。若数据包总长度恰为 OUT 端点最大包长的整数倍，驱动会自动追加零长度包，并在零长度包发送完成后调用回调，回调中的 ``len`` 仍为数据包总长度；传输失败或设备断开时可能不会调用回调。
+
+CH372厂商驱动
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+CH372 主机厂商驱动实现 CH372 厂商自定义设备的主机端，完成接口绑定、端点打开和异步收发。驱动按 VID ``CH372_VID``（``0x1A86``）、PID ``CH372_PID``（``0x5537``）和接口类 ``USB_CLASS_VENDOR_SPECIFIC`` 匹配设备，不检查接口子类与协议；可管理的实例数量由 ``CH372H_HANDLE_POOL_SIZE`` 决定，默认 1。相关常量定义于 ``include/vendor/wch/ch372/ch372.h``。典型使用流程如下：
+
+1. 调用 ``ch372h_drv_open()`` 注册厂商驱动；
+2. 在主循环中调用 ``usbh_drv_task()``、``hubh_drv_task()`` 和 ``ch372h_drv_task()``；
+3. 通过 ``ch372h_get_count()`` / ``ch372h_get_handle()`` 获取已完成枚举的 CH372 实例；
+4. 通过 ``ch372h_get_endps()`` 获取实例端点，再调用 ``ch372h_read()`` / ``ch372h_write()`` 异步收发数据。
+
+绑定设备时，驱动从配置描述符中记录备用设置 0 的接口描述符以及该接口下的端点描述符（按方向与端点号保存，每个方向最多 ``USB_MAX_ENDP_NUM`` 个端点）；未找到接口描述符或实例池已满时放弃绑定。绑定后，驱动在 ``ch372h_drv_task()`` 中打开全部端点：每次任务调用推进一个未挂起实例的枚举状态，全部端点打开成功后实例计为已枚举，任一端点打开失败时解除绑定并关闭已打开的端点。
+
+``ch372h_read()`` / ``ch372h_write()`` 仅接受实例端点列表中方向匹配的端点（端点号不能为 0），每次调用会覆盖该端点保存的完成回调，回调可为 ``NULL``。传输完成后驱动在主机任务上下文中调用回调，由 ``rst`` 指示传输成功或失败。
+
+.. c:type:: ch372h_handle_t
+
+   CH372 主机实例句柄，类型不透明。由厂商驱动在设备绑定后创建，枚举完成后可通过 ``ch372h_get_handle()`` 获取；实例解除绑定后该句柄失效。
+
+.. c:type:: ch372h_xfer_cb
+
+   传输完成回调函数类型，在主机任务上下文中执行。无返回值。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``ch372``
+        - ``ch372h_handle_t *``
+        - CH372 实例句柄。
+      * - ``rst``
+        - ``bool``
+        - 为 ``true`` 表示传输成功；为 ``false`` 表示传输失败、超时或端点返回 STALL。
+      * - ``endp``
+        - ``usb_endp_t``
+        - 完成传输的端点地址。
+      * - ``buf``
+        - ``void *``
+        - 接收或发送缓冲区，即调用 ``ch372h_read()`` / ``ch372h_write()`` 时传入的缓冲区。
+      * - ``len``
+        - ``size_t``
+        - 实际接收或发送的字节数；传输失败时无意义。
+
+.. c:function:: void ch372h_drv_task(void)
+
+   CH372 主机厂商驱动任务处理函数，推进实例枚举并打开全部端点。应用需在主循环中周期性调用。该函数无参数、无返回值。
+
+.. c:function:: bool ch372h_drv_open(usbh_handle_t *h)
+
+   向主机注册 CH372 厂商驱动。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``h``
+        - ``usbh_handle_t *``
+        - 主机驱动句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注册成功。
+      * - ``false``
+        - 参数非法或注册失败。
+
+.. c:function:: bool ch372h_drv_close(usbh_handle_t *h)
+
+   注销 CH372 厂商驱动。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``h``
+        - ``usbh_handle_t *``
+        - 主机驱动句柄。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 注销成功。
+      * - ``false``
+        - 参数非法或注销失败。
+
+.. c:function:: size_t ch372h_get_count(void)
+
+   获取已完成枚举的 CH372 实例数量。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 实例数量
+        - 已完成枚举的 CH372 实例数量。
+      * - ``0``
+        - 未连接 CH372 设备。
+
+.. c:function:: ch372h_handle_t *ch372h_get_handle(size_t index)
+
+   按索引获取已完成枚举的 CH372 实例句柄。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``index``
+        - ``size_t``
+        - 实例索引，从 0 开始。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 实例句柄
+        - 索引有效时返回对应的 ``ch372h_handle_t *``。
+      * - ``NULL``
+        - 索引无效。
+
+.. c:function:: uint8_t ch372h_get_endps(ch372h_handle_t *ch372, usb_endp_t *endps, uint8_t max_endps)
+
+   获取实例的端点地址列表。最多写入 ``max_endps`` 个。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``ch372``
+        - ``ch372h_handle_t *``
+        - CH372 实例句柄。
+      * - ``endps``
+        - ``usb_endp_t *``
+        - 存放端点地址的数组。
+      * - ``max_endps``
+        - ``uint8_t``
+        - 数组最多可容纳的端点数量，不能为 0。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - 端点数量
+        - 实际写入 ``endps`` 的端点数量。
+      * - ``0``
+        - 参数非法或实例没有端点。
+
+.. c:function:: bool ch372h_read(ch372h_handle_t *ch372, usb_endp_t endp, void *buf, size_t len, uint32_t timeout, ch372h_xfer_cb cb)
+
+   从指定 IN 端点发起一次异步读取。``buf`` 在操作完成前必须保持有效。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``ch372``
+        - ``ch372h_handle_t *``
+        - CH372 实例句柄。
+      * - ``endp``
+        - ``usb_endp_t``
+        - IN 端点地址，方向必须为 IN、端点号非 0 且存在于实例端点列表中。
+      * - ``buf``
+        - ``void *``
+        - 接收数据的缓冲区，不能为空。
+      * - ``len``
+        - ``size_t``
+        - 期望读取的最大字节数，不能为 0。
+      * - ``timeout``
+        - ``uint32_t``
+        - 超时时间，单位为毫秒；为 0 表示不启用超时。
+      * - ``cb``
+        - ``ch372h_xfer_cb``
+        - 读取完成回调，可为 ``NULL``；会覆盖该端点此前保存的回调。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 参数非法、端点不存在或方向不匹配、端点忙或被 stall。
+
+.. c:function:: bool ch372h_write(ch372h_handle_t *ch372, usb_endp_t endp, void *buf, size_t len, uint32_t timeout, ch372h_xfer_cb cb)
+
+   向指定 OUT 端点发起一次异步写入。``buf`` 在操作完成前必须保持有效。
+
+   .. list-table::
+
+      * - 参数
+        - 类型
+        - 说明
+      * - ``ch372``
+        - ``ch372h_handle_t *``
+        - CH372 实例句柄。
+      * - ``endp``
+        - ``usb_endp_t``
+        - OUT 端点地址，方向必须为 OUT、端点号非 0 且存在于实例端点列表中。
+      * - ``buf``
+        - ``void *``
+        - 待发送数据的缓冲区，不能为空。
+      * - ``len``
+        - ``size_t``
+        - 待发送数据的字节数，不能为 0。
+      * - ``timeout``
+        - ``uint32_t``
+        - 超时时间，单位为毫秒；为 0 表示不启用超时。
+      * - ``cb``
+        - ``ch372h_xfer_cb``
+        - 写入完成回调，可为 ``NULL``；会覆盖该端点此前保存的回调。
+
+   .. list-table::
+
+      * - 返回值
+        - 说明
+      * - ``true``
+        - 请求提交成功。
+      * - ``false``
+        - 参数非法、端点不存在或方向不匹配、端点忙或被 stall。

@@ -200,7 +200,7 @@ static void ecm_connect_change_cb(cdch_ecm_handle_t *ecm, bool connected)
 
 static void ecm_speed_change_cb(cdch_ecm_handle_t *ecm, uint32_t upload_speed, uint32_t download_speed)
 {
-    printf("CDC-ECM0: Speed changed: Upload %u bps, Download %u bps\n", upload_speed, download_speed);
+    printf("CDC-ECM0: Speed changed: Upload %lu bps, Download %lu bps\n", upload_speed, download_speed);
 }
 
 static void ecm_read_cb(cdch_ecm_handle_t *ecm, const void *buf, size_t len)

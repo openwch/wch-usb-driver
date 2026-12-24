@@ -307,7 +307,7 @@ static void request_parse(rndisd_handle_t *h)
         uint32_t buf_len = 0;
         rndis_query_msg_t *msg = (rndis_query_msg_t *)h->message_buf;
         rndis_query_cmplt_t *cmplt = (rndis_query_cmplt_t *)h->complete_buf;
-        USB_LOGI("Handle %p: Processing RNDIS query message OID: 0x%08X", h, msg->Oid);
+        USB_LOGI("Handle %p: Processing RNDIS query message OID: 0x%08lX", h, msg->Oid);
         uint32_t status = oid_query(h, msg->Oid, h->complete_buf + sizeof(rndis_query_cmplt_t), &buf_len);
         cmplt->MessageType = RNDIS_QUERY_CMPLT;
         cmplt->MessageLength = sizeof(rndis_query_cmplt_t) + buf_len;
@@ -322,7 +322,7 @@ static void request_parse(rndisd_handle_t *h)
     {
         rndis_set_msg_t *msg = (rndis_set_msg_t *)h->message_buf;
         rndis_set_cmplt_t *cmplt = (rndis_set_cmplt_t *)h->complete_buf;
-        USB_LOGI("Handle %p: Processing RNDIS set message OID: 0x%08X", h, msg->Oid);
+        USB_LOGI("Handle %p: Processing RNDIS set message OID: 0x%08lX", h, msg->Oid);
         cmplt->MessageType = RNDIS_SET_CMPLT;
         cmplt->MessageLength = sizeof(rndis_set_cmplt_t);
         cmplt->RequestId = msg->RequestId;

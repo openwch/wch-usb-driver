@@ -102,6 +102,9 @@ static void root_set_feature(usbh_handle_t *h, usbh_port_feature_t feature)
     case USBH_PORT_FEATURE_SUSPEND:
         USBFSH->HOST_CTRL = 0;
         break;
+
+    default:
+        break;
     }
 }
 

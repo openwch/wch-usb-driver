@@ -51,7 +51,7 @@ static cdc_line_coding_t line_coding = {
 
 static void acm_open_cb(cdch_acm_handle_t *acm, bool rst)
 {
-    printf("CDC-ACM0: Set baud rate to %u %s\n", line_coding.bit_rate, rst ? "success" : "fail");
+    printf("CDC-ACM0: Set baud rate to %lu %s\n", line_coding.bit_rate, rst ? "success" : "fail");
 }
 
 static void acm_read_cb(cdch_acm_handle_t *acm, const void *buf, size_t len)

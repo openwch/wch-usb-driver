@@ -523,7 +523,7 @@ static bool hub_drv_bind_cb(usbh_device_t *dev, const void *desc, uint16_t len)
             uint8_t endp_dir = USB_ENDP_DIR(ep_desc->bEndpointAddress);
             uint8_t endp_type = USB_ENDP_GET_TYPE(ep_desc->bmAttributes);
             if (!endp_dir || endp_type != USB_ENDP_TYPE_INTR) return false;
-            if (!endp_count > 0) break;
+            if (!endp_count) break;
             endp_count--;
             in_ep = ep_desc;
             break;

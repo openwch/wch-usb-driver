@@ -106,7 +106,7 @@ static void enum_ctrl_xfer_cb(void *handle, bool rst, const usb_setup_t *setup, 
     case ENUM_STAGE_GET_LINE_CODING:
     {
         acm->enum_stage = ENUM_STAGE_SET_CONTROL_LINE_STATE;
-        USB_LOGI("Handle %p: GET_LINE_CODING: Bit_Rate %u, Stop_Bits %d, Parity %d, Data_Bits %d", acm,
+        USB_LOGI("Handle %p: GET_LINE_CODING: Bit_Rate %lu, Stop_Bits %d, Parity %d, Data_Bits %d", acm,
                  acm->line_coding.bit_rate, acm->line_coding.stop_bits, acm->line_coding.parity,
                  acm->line_coding.data_bits);
 
@@ -178,7 +178,7 @@ static void run_ctrl_xfer_cb(void *handle, bool rst, const usb_setup_t *setup, c
 {
     cdch_acm_handle_t *acm = (cdch_acm_handle_t *)handle;
     if (!acm->opening) return;
-    USB_LOGI("Handle %p: Successfully opened Baud rate: %u", acm, acm->line_coding.bit_rate);
+    USB_LOGI("Handle %p: Successfully opened Baud rate: %lu", acm, acm->line_coding.bit_rate);
     acm->opening = false;
     acm->is_open = rst;
     if (acm->open_cb)

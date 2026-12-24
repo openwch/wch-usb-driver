@@ -198,6 +198,9 @@ int main(void)
         case UPGRADE_STAGE_MANIFEST:
             dfuh_manifest(dfu, manifest_cb);
             break;
+
+        default:
+            break;
         }
     }
 

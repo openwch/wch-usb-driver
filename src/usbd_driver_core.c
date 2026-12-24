@@ -153,6 +153,9 @@ static void setup_event_handle(usbd_handle_t *h)
             }
         }
         break;
+
+    default:
+        break;
     }
 
     if (rst)

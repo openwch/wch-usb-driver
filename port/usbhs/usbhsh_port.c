@@ -111,6 +111,9 @@ static void root_set_feature(usbh_handle_t *h, usbh_port_feature_t feature)
     case USBH_PORT_FEATURE_RESET:
         USBHSH->PORT_CTRL |= USBHS_UH_SET_PORT_RESET;
         break;
+
+    default:
+        break;
     }
 }
 

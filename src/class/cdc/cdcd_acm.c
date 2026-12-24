@@ -54,7 +54,7 @@ static bool ctrl_xfer_data(void *handle, const usb_setup_t *setup, void *buf, si
         switch (setup->bRequest)
         {
         case CDC_REQ_SET_LINE_CODING:
-            USB_LOGI("Handle %p: SET_LINE_CODING: Bit_Rate=%d, Stop_Bits=%d, Parity=%d, Data_Bits=%d", h,
+            USB_LOGI("Handle %p: SET_LINE_CODING: Bit_Rate=%lu, Stop_Bits=%d, Parity=%d, Data_Bits=%d", h,
                      h->line_coding.bit_rate, h->line_coding.stop_bits, h->line_coding.parity,
                      h->line_coding.data_bits);
             if (h->set_line_coding_cb)

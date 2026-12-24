@@ -29,7 +29,7 @@ typedef enum
 } usb_index_t;
 
 /* @global */
-static usb_mode_t usb_modes[USB_COUNT];
+static usb_mode_t usb_modes[1];
 
 #ifdef USB_DEVICE_DRIVER_EN
 static usbd_handle_t usbd_handles[USB_COUNT];
@@ -150,6 +150,9 @@ void *board_usb_init(uint8_t index, usb_mode_t mode)
         return &usbh_handles[index];
     }
 #endif
+
+    default:
+        break;
     }
 
     return NULL;
@@ -188,5 +191,8 @@ __attribute__((interrupt("WCH-Interrupt-fast"))) void USBFS_IRQHandler(void)
         usbfsh_event_handle(&usbh_handles[USBFS_INDEX]);
         break;
 #endif
+
+    default:
+        break;
     }
 }

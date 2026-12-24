@@ -577,7 +577,7 @@ static void ecm_drv_notify_cb(void *handle, bool rst, usb_endp_t endp, const voi
         cdc_connect_speed_change_notify_t *notify = (cdc_connect_speed_change_notify_t *)(ecm->notify_buf + 8);
         ecm->upload_speed = notify->ULBitRate;
         ecm->download_speed = notify->DLBitRate;
-        USB_LOGI("Handle %p: Connection speed changed: upload %u bps, download %u bps", ecm, notify->ULBitRate,
+        USB_LOGI("Handle %p: Connection speed changed: upload %lu bps, download %lu bps", ecm, notify->ULBitRate,
                  notify->DLBitRate);
         if (ecm->speed_cb)
         {

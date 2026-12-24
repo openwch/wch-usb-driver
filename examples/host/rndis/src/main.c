@@ -242,7 +242,7 @@ static void rndis_handle_update(rndish_handle_t *rndis)
         printf("RNDIS0: MAC address %02X:%02X:%02X:%02X:%02X:%02X\n", local_mac_addr[0], local_mac_addr[1],
                local_mac_addr[2], local_mac_addr[3], local_mac_addr[4], local_mac_addr[5]);
     }
-    printf("RNDIS0: Speed: %u bps\n", rndish_get_speed(rndis));
+    printf("RNDIS0: Speed: %lu bps\n", rndish_get_speed(rndis));
 }
 
 int main(void)

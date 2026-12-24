@@ -182,7 +182,7 @@ static void scan_usb_disk(msch_handle_t *msc)
     uint32_t sector_size = msch_get_sector_size(msc, MSC_LUN_INDEX);
     if (sector_size != 512)
     {
-        printf("Unsupported sector size: %u bytes\r\n", sector_size);
+        printf("Unsupported sector size: %lu bytes\r\n", sector_size);
         return;
     }
 
@@ -200,9 +200,9 @@ static void scan_usb_disk(msch_handle_t *msc)
     FATFS *fs = NULL;
     if (f_getfree("0:", &free_clusters, &fs) == FR_OK && fs != NULL)
     {
-        uint64_t total_bytes = (uint64_t)(fs->n_fatent - 2) * fs->csize * 512;
+        uint32_t total_mbytes = ((uint64_t)(fs->n_fatent - 2) * fs->csize * 512) >> 20;
 
-        printf("Volume: %s, %u MiB total\r\n", fat_type_name(fs->fs_type), (total_bytes >> 20));
+        printf("Volume: %s, %lu MiB total\r\n", fat_type_name(fs->fs_type), total_mbytes);
     }
 
     strcpy(scan_path, "0:");
@@ -214,7 +214,7 @@ static void scan_usb_disk(msch_handle_t *msc)
     printf("\r\nDirectory tree of \"0:\":\r\n");
     scan_directory(0);
 
-    printf("\r\nScanned %u directories, %u files, %u bytes\r\n", dir_count, file_count, total_size);
+    printf("\r\nScanned %lu directories, %lu files\r\n", dir_count, file_count);
 
     f_mount(NULL, "0:", 0);
     usb_disk_detach();

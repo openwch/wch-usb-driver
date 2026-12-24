@@ -159,7 +159,7 @@ static void run_ctrl_xfer_cb(void *handle, bool rst, const usb_setup_t *setup, c
             dfu->status = status->bStatus;
             dfu->poll_timeout = (status->bwPollTimeout[0] << 0) | (status->bwPollTimeout[1] << 8) |
                                 (status->bwPollTimeout[2] << 16);
-            USB_LOGI("Handle %p: DFU status updated: state %u, status %u, poll timeout %u", dfu, dfu->state,
+            USB_LOGI("Handle %p: DFU status updated: state %u, status %u, poll timeout %lu", dfu, dfu->state,
                      dfu->status, dfu->poll_timeout);
 
             if (dfu->status != DFU_STATUS_OK)

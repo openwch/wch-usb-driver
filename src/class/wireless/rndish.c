@@ -240,7 +240,7 @@ static void enum_ctrl_xfer_cb(void *handle, bool rst, const usb_setup_t *setup, 
         {
             memcpy(&rndis->maximum_frame_size, rndis->ctrl_buf + cmplt->InformationBufferOffset + 8,
                    USB_MIN(cmplt->InformationBufferLength, sizeof(rndis->maximum_frame_size)));
-            USB_LOGI("Handle %p: Queried maximum frame size %u", rndis, rndis->maximum_frame_size);
+            USB_LOGI("Handle %p: Queried maximum frame size %lu", rndis, rndis->maximum_frame_size);
             rndis->enum_stage = ENUM_STAGE_QUERY_LINK_SPEED;
             query_oid(rndis, OID_GEN_LINK_SPEED, enum_ctrl_xfer_cb);
         }
@@ -258,7 +258,7 @@ static void enum_ctrl_xfer_cb(void *handle, bool rst, const usb_setup_t *setup, 
         {
             memcpy(&rndis->link_speed, rndis->ctrl_buf + cmplt->InformationBufferOffset + 8,
                    USB_MIN(cmplt->InformationBufferLength, sizeof(rndis->link_speed)));
-            USB_LOGI("Handle %p: Queried link speed %ubps", rndis, rndis->link_speed * 100);
+            USB_LOGI("Handle %p: Queried link speed %lubps", rndis, rndis->link_speed * 100);
             rndis->enum_stage = ENUM_STAGE_QUERY_MEDIA_CONNECT_STATUS;
             query_oid(rndis, OID_GEN_MEDIA_CONNECT_STATUS, enum_ctrl_xfer_cb);
         }
@@ -297,7 +297,7 @@ static void enum_ctrl_xfer_cb(void *handle, bool rst, const usb_setup_t *setup, 
         {
             memcpy(&rndis->maximum_list_size, rndis->ctrl_buf + cmplt->InformationBufferOffset + 8,
                    USB_MIN(cmplt->InformationBufferLength, sizeof(rndis->maximum_list_size)));
-            USB_LOGI("Handle %p: Queried maximum list size %u", rndis, rndis->maximum_list_size);
+            USB_LOGI("Handle %p: Queried maximum list size %lu", rndis, rndis->maximum_list_size);
             rndis->enum_stage = ENUM_STAGE_QUERY_CURRENT_ADDRESS;
             query_oid(rndis, OID_802_3_CURRENT_ADDRESS, enum_ctrl_xfer_cb);
         }
@@ -390,7 +390,7 @@ static void enum_ctrl_xfer_cb(void *handle, bool rst, const usb_setup_t *setup, 
         {
             memcpy(&rndis->maximum_total_size, rndis->ctrl_buf + cmplt->InformationBufferOffset + 8,
                    USB_MIN(cmplt->InformationBufferLength, sizeof(rndis->maximum_total_size)));
-            USB_LOGI("Handle %p: Queried maximum total size %u", rndis, rndis->maximum_total_size);
+            USB_LOGI("Handle %p: Queried maximum total size %lu", rndis, rndis->maximum_total_size);
             rndis->enum_stage = ENUM_STAGE_OPEN_DATA_ENDP;
         }
         else

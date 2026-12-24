@@ -24,6 +24,9 @@
 extern "C" {
 #endif
 
+/* @typedef */
+typedef struct ch372d_handle ch372d_handle_t;
+
 /* @struct */
 
 /**
@@ -39,8 +42,8 @@ typedef struct ch372d_handle
     uint8_t itf_num;
 
     /* Callback functions for the CH372 device (optional) */
-    void (*read_comp_cb)(struct ch372d_handle *ch372d, usb_endp_t endp, void *buf, size_t len);
-    void (*write_comp_cb)(struct ch372d_handle *ch372d, usb_endp_t endp, const void *buf, size_t len);
+    void (*read_comp_cb)(ch372d_handle_t *ch372d, usb_endp_t endp, void *buf, size_t len);
+    void (*write_comp_cb)(ch372d_handle_t *ch372d, usb_endp_t endp, const void *buf, size_t len);
 } ch372d_handle_t;
 
 /* @function declarations */

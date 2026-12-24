@@ -27,6 +27,9 @@ extern "C" {
 /* @define */
 #define RNDISD_DATA_BUF_SIZE 1580
 
+/* @typedef */
+typedef struct rndisd_handle rndisd_handle_t;
+
 /* @struct */
 
 /**
@@ -54,12 +57,12 @@ typedef struct rndisd_handle
     char vendor_description[16];
 
     /* Callback functions for the RNDIS device (optional) */
-    bool (*eth_init_cb)(struct rndisd_handle *rndisd);
-    bool (*eth_deinit_cb)(struct rndisd_handle *rndisd);
-    bool (*eth_is_connected)(struct rndisd_handle *rndisd);
-    uint32_t (*eth_get_link_speed)(struct rndisd_handle *rndisd);
-    void (*read_comp_cb)(struct rndisd_handle *rndisd, void *buf, size_t len);
-    void (*write_comp_cb)(struct rndisd_handle *rndisd, const void *buf, size_t len);
+    bool (*eth_init_cb)(rndisd_handle_t *rndisd);
+    bool (*eth_deinit_cb)(rndisd_handle_t *rndisd);
+    bool (*eth_is_connected)(rndisd_handle_t *rndisd);
+    uint32_t (*eth_get_link_speed)(rndisd_handle_t *rndisd);
+    void (*read_comp_cb)(rndisd_handle_t *rndisd, void *buf, size_t len);
+    void (*write_comp_cb)(rndisd_handle_t *rndisd, const void *buf, size_t len);
 
     /* Run-time context (ignore) */
     bool comm_busy;

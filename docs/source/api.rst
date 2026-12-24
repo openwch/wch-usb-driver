@@ -307,43 +307,43 @@ HID 设备类驱动在设备核心驱动之上实现 HID 类请求处理，并�
         - 否
         - ``report_buf`` 的字节数。
       * - ``get_desc_cb``
-        - ``bool (*)(struct hidd_handle *, uint8_t, uint8_t, void **, size_t *)``
+        - ``bool (*)(hidd_handle_t *, uint8_t, uint8_t, void **, size_t *)``
         - 是
         - HID 描述符获取回调。``desc_type`` 为 ``HID_DESC_HID``、``HID_DESC_REPORT`` 等，``desc_index`` 为索引。回调需设置 ``*desc`` 和 ``*len``，处理成功返回 ``true``。
       * - ``set_desc_cb``
-        - ``bool (*)(struct hidd_handle *, uint8_t, uint8_t, void **, size_t *)``
+        - ``bool (*)(hidd_handle_t *, uint8_t, uint8_t, void **, size_t *)``
         - 否
         - HID 描述符设置回调，处理 ``SET_DESCRIPTOR`` 请求。
       * - ``get_report_prev_cb``
-        - ``bool (*)(struct hidd_handle *, uint8_t, uint8_t, size_t, size_t *)``
+        - ``bool (*)(hidd_handle_t *, uint8_t, uint8_t, size_t, size_t *)``
         - 否
         - ``GET_REPORT`` 请求的预处理回调，在建立阶段调用。``type`` 为报表类型，``id`` 为报表 ID，``xfer_len`` 为主机请求长度。回调需通过 ``*len`` 返回有效数据长度，处理成功返回 ``true``。
       * - ``set_report_prev_cb``
-        - ``bool (*)(struct hidd_handle *, uint8_t, uint8_t, size_t, size_t *)``
+        - ``bool (*)(hidd_handle_t *, uint8_t, uint8_t, size_t, size_t *)``
         - 否
         - ``SET_REPORT`` 请求的预处理回调，在建立阶段调用，参数含义同上。
       * - ``get_report_comp_cb``
-        - ``void (*)(struct hidd_handle *, uint8_t, uint8_t, void *, size_t)``
+        - ``void (*)(hidd_handle_t *, uint8_t, uint8_t, void *, size_t)``
         - 否
         - ``GET_REPORT`` 请求完成回调，``buf`` / ``len`` 为发送的数据。
       * - ``set_report_comp_cb``
-        - ``void (*)(struct hidd_handle *, uint8_t, uint8_t, void *, size_t)``
+        - ``void (*)(hidd_handle_t *, uint8_t, uint8_t, void *, size_t)``
         - 否
         - ``SET_REPORT`` 请求完成回调，``buf`` / ``len`` 为接收的数据。
       * - ``set_idle_cb``
-        - ``void (*)(struct hidd_handle *, uint8_t, uint8_t)``
+        - ``void (*)(hidd_handle_t *, uint8_t, uint8_t)``
         - 否
         - ``SET_IDLE`` 请求处理回调。
       * - ``set_protocol_cb``
-        - ``void (*)(struct hidd_handle *, uint8_t)``
+        - ``void (*)(hidd_handle_t *, uint8_t)``
         - 否
         - ``SET_PROTOCOL`` 请求处理回调。
       * - ``read_comp_cb``
-        - ``void (*)(struct hidd_handle *, void *, size_t)``
+        - ``void (*)(hidd_handle_t *, void *, size_t)``
         - 否
         - OUT 端点接收完成回调，由 ``hidd_drv_read()`` 发起。
       * - ``write_comp_cb``
-        - ``void (*)(struct hidd_handle *, const void *, size_t)``
+        - ``void (*)(hidd_handle_t *, const void *, size_t)``
         - 否
         - IN 端点发送完成回调，由 ``hidd_drv_write()`` 发起。
 
@@ -495,23 +495,23 @@ CDC-ACM 设备类驱动实现虚拟串口（ACM）的类请求处理和数据收
         - —
         - 当前线路参数。收到 ``SET_LINE_CODING`` 请求后由驱动更新。
       * - ``set_line_coding_cb``
-        - ``bool (*)(struct cdcd_acm_handle *, cdc_line_coding_t *)``
+        - ``bool (*)(cdcd_acm_handle_t *, cdc_line_coding_t *)``
         - 否
         - ``SET_LINE_CODING`` 请求处理回调，在数据阶段调用。返回 ``true`` 表示接受该参数。
       * - ``set_control_line_state_cb``
-        - ``void (*)(struct cdcd_acm_handle *, uint16_t)``
+        - ``void (*)(cdcd_acm_handle_t *, uint16_t)``
         - 否
         - ``SET_CONTROL_LINE_STATE`` 请求处理回调。``bitmap`` 的 bit0（``CDC_LINE_STATE_DTR_MASK``）和 bit1（``CDC_LINE_STATE_RTS_MASK``）分别表示 DTR / RTS 状态。
       * - ``send_break_cb``
-        - ``void (*)(struct cdcd_acm_handle *, uint16_t)``
+        - ``void (*)(cdcd_acm_handle_t *, uint16_t)``
         - 否
         - ``SEND_BREAK`` 请求处理回调，``duration`` 为 break 持续时间。
       * - ``read_comp_cb``
-        - ``void (*)(struct cdcd_acm_handle *, void *, size_t)``
+        - ``void (*)(cdcd_acm_handle_t *, void *, size_t)``
         - 否
         - OUT 端点接收完成回调。
       * - ``write_comp_cb``
-        - ``void (*)(struct cdcd_acm_handle *, const void *, size_t)``
+        - ``void (*)(cdcd_acm_handle_t *, const void *, size_t)``
         - 否
         - IN 端点发送完成回调。
 
@@ -647,19 +647,19 @@ CDC-ECM 设备类驱动实现以太网控制模型（Ethernet Control Model）�
         - —
         - 通知请求缓冲区，驱动内部使用。
       * - ``set_interface_cb``
-        - ``void (*)(struct cdcd_ecm_handle *, uint8_t)``
+        - ``void (*)(cdcd_ecm_handle_t *, uint8_t)``
         - 否
         - ``SET_INTERFACE`` 请求处理回调，``alt_setting`` 为新的备用设置。通常在此打开或关闭数据端点。
       * - ``set_ethernet_packet_filter_cb``
-        - ``void (*)(struct cdcd_ecm_handle *, uint16_t)``
+        - ``void (*)(cdcd_ecm_handle_t *, uint16_t)``
         - 否
         - ``SET_ETHERNET_PACKET_FILTER`` 请求处理回调，``bitmap`` 取值见 ``CDC_ECM_ETH_PACK_FILTER_*``。
       * - ``read_comp_cb``
-        - ``void (*)(struct cdcd_ecm_handle *, void *, size_t)``
+        - ``void (*)(cdcd_ecm_handle_t *, void *, size_t)``
         - 否
         - OUT 数据端点接收完成回调。
       * - ``write_comp_cb``
-        - ``void (*)(struct cdcd_ecm_handle *, const void *, size_t)``
+        - ``void (*)(cdcd_ecm_handle_t *, const void *, size_t)``
         - 否
         - IN 数据端点发送完成回调。
 
@@ -855,51 +855,51 @@ UAC 设备类驱动实现 USB 音频类（Audio Class）1.0 的控制请求处�
         - —
         - 类请求数据阶段使用的临时缓冲区，驱动内部使用。
       * - ``set_itf_cb``
-        - ``void (*)(struct uacd_handle *, uint8_t, uint8_t)``
+        - ``void (*)(uacd_handle_t *, uint8_t, uint8_t)``
         - 否
         - ``SET_INTERFACE`` 请求处理回调，参数为接口号和新的备用设置。
       * - ``get_itf_cb``
-        - ``void (*)(struct uacd_handle *, uint8_t, uint8_t *)``
+        - ``void (*)(uacd_handle_t *, uint8_t, uint8_t *)``
         - 否
         - ``GET_INTERFACE`` 请求处理回调，参数为接口号和用于返回当前备用设置的指针。
       * - ``set_cur_cb``
-        - ``void (*)(struct uacd_handle *, uint8_t, uint8_t, uint16_t, void *, size_t)``
+        - ``void (*)(uacd_handle_t *, uint8_t, uint8_t, uint16_t, void *, size_t)``
         - 否
         - ``SET_CUR`` 类请求状态阶段回调。
       * - ``set_min_cb``
-        - ``void (*)(struct uacd_handle *, uint8_t, uint8_t, uint16_t, void *, size_t)``
+        - ``void (*)(uacd_handle_t *, uint8_t, uint8_t, uint16_t, void *, size_t)``
         - 否
         - ``SET_MIN`` 类请求状态阶段回调。
       * - ``set_max_cb``
-        - ``void (*)(struct uacd_handle *, uint8_t, uint8_t, uint16_t, void *, size_t)``
+        - ``void (*)(uacd_handle_t *, uint8_t, uint8_t, uint16_t, void *, size_t)``
         - 否
         - ``SET_MAX`` 类请求状态阶段回调。
       * - ``set_res_cb``
-        - ``void (*)(struct uacd_handle *, uint8_t, uint8_t, uint16_t, void *, size_t)``
+        - ``void (*)(uacd_handle_t *, uint8_t, uint8_t, uint16_t, void *, size_t)``
         - 否
         - ``SET_RES`` 类请求状态阶段回调。
       * - ``get_cur_cb``
-        - ``void (*)(struct uacd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uacd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_CUR`` 类请求建立阶段回调。
       * - ``get_min_cb``
-        - ``void (*)(struct uacd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uacd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_MIN`` 类请求建立阶段回调。
       * - ``get_max_cb``
-        - ``void (*)(struct uacd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uacd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_MAX`` 类请求建立阶段回调。
       * - ``get_res_cb``
-        - ``void (*)(struct uacd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uacd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_RES`` 类请求建立阶段回调。
       * - ``read_comp_cb``
-        - ``void (*)(struct uacd_handle *, usb_endp_t, void *, size_t)``
+        - ``void (*)(uacd_handle_t *, usb_endp_t, void *, size_t)``
         - 否
         - OUT 流端点接收完成回调，``endp`` 为端点地址。
       * - ``write_comp_cb``
-        - ``void (*)(struct uacd_handle *, usb_endp_t, const void *, size_t)``
+        - ``void (*)(uacd_handle_t *, usb_endp_t, const void *, size_t)``
         - 否
         - IN 流端点发送完成回调，``endp`` 为端点地址。
 
@@ -1121,75 +1121,75 @@ UVC 设备类驱动实现 USB 视频类（Video Class）的控制请求分发与
         - —
         - 类请求数据阶段使用的临时缓冲区，驱动内部使用。
       * - ``set_itf_cb``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t)``
         - 否
         - ``SET_INTERFACE`` 请求处理回调，参数为接口号和新的备用设置。
       * - ``get_itf_cb``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t *)``
         - 否
         - ``GET_INTERFACE`` 请求处理回调，参数为接口号和用于返回当前备用设置的指针。
       * - ``set_cur_cb``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void *, size_t)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void *, size_t)``
         - 否
         - ``SET_CUR`` 类请求状态阶段回调，``buf`` 为数据阶段收到的数据。
       * - ``set_cur_all``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void *, size_t)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void *, size_t)``
         - 否
         - ``SET_CUR_ALL`` 类请求状态阶段回调。
       * - ``get_cur_cb``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_CUR`` 类请求建立阶段回调。
       * - ``get_min_cb``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_MIN`` 类请求建立阶段回调。
       * - ``get_max_cb``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_MAX`` 类请求建立阶段回调。
       * - ``get_res_cb``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_RES`` 类请求建立阶段回调。
       * - ``get_len_cb``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_LEN`` 类请求建立阶段回调。
       * - ``get_info_cb``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_INFO`` 类请求建立阶段回调。
       * - ``get_def_cb``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_DEF`` 类请求建立阶段回调。
       * - ``get_cur_all``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_CUR_ALL`` 类请求建立阶段回调。
       * - ``get_min_all``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_MIN_ALL`` 类请求建立阶段回调。
       * - ``get_max_all``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_MAX_ALL`` 类请求建立阶段回调。
       * - ``get_res_all``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_RES_ALL`` 类请求建立阶段回调。
       * - ``get_def_all``
-        - ``void (*)(struct uvcd_handle *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
+        - ``void (*)(uvcd_handle_t *, uint8_t, uint8_t, uint16_t, void **, size_t *)``
         - 否
         - ``GET_DEF_ALL`` 类请求建立阶段回调。
       * - ``read_comp_cb``
-        - ``void (*)(struct uvcd_handle *, usb_endp_t, void *, size_t)``
+        - ``void (*)(uvcd_handle_t *, usb_endp_t, void *, size_t)``
         - 否
         - OUT 流端点接收完成回调，``endp`` 为端点地址。
       * - ``write_comp_cb``
-        - ``void (*)(struct uvcd_handle *, usb_endp_t, const void *, size_t)``
+        - ``void (*)(uvcd_handle_t *, usb_endp_t, const void *, size_t)``
         - 否
         - IN 流端点发送完成回调，``endp`` 为端点地址。
 
@@ -1455,15 +1455,15 @@ MSC 设备类驱动实现 USB 大容量存储类（Mass Storage Class）的 Bulk
         - 是
         - 批量 OUT 端点描述符，驱动会打开该端点用于接收数据。
       * - ``bulk_only_reset_cb``
-        - ``void (*)(struct mscd_handle *)``
+        - ``void (*)(mscd_handle_t *)``
         - 否
         - ``BULK_ONLY_RESET`` 请求处理回调。驱动在复位传输状态、清除 sense 数据后调用该回调，随后重新开始接收 CBW。
       * - ``read_sector``
-        - ``bool (*)(struct mscd_handle *, uint8_t, uint32_t)``
+        - ``bool (*)(mscd_handle_t *, uint8_t, uint32_t)``
         - 否
         - ``READ(10)`` 发送每个扇区前调用，参数为逻辑单元号和当前扇区地址。回调需将扇区数据写入 ``sector_buf`` 并返回 ``true``；返回 ``false`` 时命令以 ``MEDIUM ERROR`` 结束。未设置时 ``READ(10)`` 以 ``HARDWARE ERROR`` 失败。
       * - ``write_sector``
-        - ``bool (*)(struct mscd_handle *, uint8_t, uint32_t)``
+        - ``bool (*)(mscd_handle_t *, uint8_t, uint32_t)``
         - 否
         - ``WRITE(10)`` 接收每个扇区后调用，参数含义同上。回调需处理 ``sector_buf`` 中的数据并返回 ``true``；返回 ``false`` 时命令以 ``MEDIUM ERROR`` 结束。未设置时 ``WRITE(10)`` 以 ``DATA PROTECT`` / ``WRITE PROTECTED`` 失败。
       * - ``bulk_only_stage`` 等
@@ -1543,27 +1543,27 @@ DFU 设备类驱动实现 USB 设备固件升级（Device Firmware Upgrade）类
         - 否
         - ``GETSTATUS`` 响应中的 ``bwPollTimeout``，单位毫秒；驱动取该值的低 3 字节写入响应。
       * - ``jump_dfu_cb``
-        - ``void (*)(struct dfud_handle *, uint16_t)``
+        - ``void (*)(dfud_handle_t *, uint16_t)``
         - 否
         - Runtime 模式收到 ``DETACH`` 请求后调用，``timeout`` 为请求的 ``wValue``，即主机指定的分离超时（毫秒）。应用通常在回调中切换为 DFU 描述符并重新初始化 USB 设备。
       * - ``clear_error_cb``
-        - ``void (*)(struct dfud_handle *)``
+        - ``void (*)(dfud_handle_t *)``
         - 否
         - 收到 ``CLRSTATUS`` 请求后调用。驱动已在此之前将 ``status`` 置为 ``DFU_STATUS_OK``。
       * - ``reset_state_cb``
-        - ``void (*)(struct dfud_handle *)``
+        - ``void (*)(dfud_handle_t *)``
         - 否
         - 收到 ``ABORT`` 请求后调用。驱动已在此之前将状态复位为 ``DFU_STATE_DFU_IDLE``。
       * - ``read_sector``
-        - ``uint16_t (*)(struct dfud_handle *, uint16_t, uint16_t)``
+        - ``uint16_t (*)(dfud_handle_t *, uint16_t, uint16_t)``
         - 否
         - ``UPLOAD`` 请求处理回调。``sector`` 为块号（请求的 ``wValue``），``len`` 为请求的 ``wLength``。回调需将数据写入 ``sector_buf`` 并返回实际长度；返回 ``0`` 时发送零长度包。未设置时驱动发送零长度响应。
       * - ``write_sector``
-        - ``dfu_status_t (*)(struct dfud_handle *, uint16_t, uint16_t)``
+        - ``dfu_status_t (*)(dfud_handle_t *, uint16_t, uint16_t)``
         - 否
         - ``DNLOAD`` 数据阶段完成后调用。``sector`` 为块号（请求的 ``wValue``），``len`` 为实际接收长度。回调需将 ``sector_buf`` 中的数据写入存储介质，并返回 ``dfu_status_t`` 状态。未设置时驱动不更新 ``status``。
       * - ``jump_app_cb``
-        - ``dfu_status_t (*)(struct dfud_handle *)``
+        - ``dfu_status_t (*)(dfud_handle_t *)``
         - 否
         - 收到表示 Manifest 的零长度 ``DNLOAD`` 请求时调用。应用在此完成校验并跳转到新固件；返回 ``DFU_STATUS_OK`` 时驱动进入 ``DFU_STATE_DFU_MANIFEST_WAIT_RESET``，否则进入 ``DFU_STATE_DFU_ERROR``。
       * - ``state``、``status``、``temp_data``
@@ -1679,27 +1679,27 @@ RNDIS 设备类驱动实现远程 NDIS（Remote NDIS）设备端，通过控制�
         - 否
         - 厂商描述字符串，需在 16 字节内以 ``'\0'`` 结尾，用于响应 ``OID_GEN_VENDOR_DESCRIPTION``；未设置时为空字符串。
       * - ``eth_init_cb``
-        - ``bool (*)(struct rndisd_handle *)``
+        - ``bool (*)(rndisd_handle_t *)``
         - 否
         - 以太网初始化回调，收到 ``INITIALIZE_MSG`` 或 ``RESET_MSG`` 时在 ``eth_deinit_cb`` 之后调用；返回 ``true`` 表示成功，未设置时初始化响应状态为失败。
       * - ``eth_deinit_cb``
-        - ``bool (*)(struct rndisd_handle *)``
+        - ``bool (*)(rndisd_handle_t *)``
         - 否
         - 以太网反初始化回调，收到 ``INITIALIZE_MSG``、``HALT_MSG`` 或 ``RESET_MSG`` 时调用，返回值被忽略。
       * - ``eth_is_connected``
-        - ``bool (*)(struct rndisd_handle *)``
+        - ``bool (*)(rndisd_handle_t *)``
         - 否
         - 查询物理链路是否连接，用于响应 ``OID_GEN_MEDIA_CONNECT_STATUS``；未设置时视为未连接。
       * - ``eth_get_link_speed``
-        - ``uint32_t (*)(struct rndisd_handle *)``
+        - ``uint32_t (*)(rndisd_handle_t *)``
         - 否
         - 查询链路速率，单位 bit/s；驱动将其除以 100 后作为 ``OID_GEN_LINK_SPEED`` 的响应值。未设置时返回 0。
       * - ``read_comp_cb``
-        - ``void (*)(struct rndisd_handle *, void *, size_t)``
+        - ``void (*)(rndisd_handle_t *, void *, size_t)``
         - 否
         - OUT 端点接收完成回调。``buf`` 指向接收缓冲区起始处保存的完整 RNDIS 数据包，``len`` 为包含 RNDIS 数据包头的总长度；应用可使用 ``rndis_oob_parse()`` 提取以太网帧。
       * - ``write_comp_cb``
-        - ``void (*)(struct rndisd_handle *, const void *, size_t)``
+        - ``void (*)(rndisd_handle_t *, const void *, size_t)``
         - 否
         - IN 端点发送完成回调。``buf`` 为发送缓冲区起始地址，``len`` 为包含 RNDIS 数据包头的总长度。
       * - ``comm_busy`` 等
@@ -1841,11 +1841,11 @@ CH372 设备厂商驱动用于实现 CH372 厂商自定义设备。设备类为�
         - 是
         - CH372 接口号。当前驱动仅保存该字段，不注册接口控制请求回调。
       * - ``read_comp_cb``
-        - ``void (*)(struct ch372d_handle *, usb_endp_t, void *, size_t)``
+        - ``void (*)(ch372d_handle_t *, usb_endp_t, void *, size_t)``
         - 否
         - OUT 端点接收完成回调。``endp`` 为完成传输的端点地址，``buf`` 为接收缓冲区起始地址，``len`` 为实际接收字节数。回调在 USB 中断上下文中执行。
       * - ``write_comp_cb``
-        - ``void (*)(struct ch372d_handle *, usb_endp_t, const void *, size_t)``
+        - ``void (*)(ch372d_handle_t *, usb_endp_t, const void *, size_t)``
         - 否
         - IN 端点发送完成回调。``endp`` 为完成传输的端点地址，``buf`` 为发送缓冲区起始地址，``len`` 为实际发送字节数。回调在 USB 中断上下文中执行。
 

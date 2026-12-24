@@ -135,22 +135,22 @@ static const void *get_stand_desc_cb(usbd_handle_t *h, uint8_t type, uint8_t ind
     return NULL;
 }
 
-static bool rndis_eth_init(struct rndisd_handle *rndisd)
+static bool rndis_eth_init(rndisd_handle_t *rndisd)
 {
     return true;
 }
 
-static bool rndis_eth_deinit(struct rndisd_handle *rndisd)
+static bool rndis_eth_deinit(rndisd_handle_t *rndisd)
 {
     return true;
 }
 
-static bool rndis_eth_is_connected(struct rndisd_handle *rndisd)
+static bool rndis_eth_is_connected(rndisd_handle_t *rndisd)
 {
     return true;
 }
 
-static uint32_t rndis_eth_get_link_speed(struct rndisd_handle *rndisd)
+static uint32_t rndis_eth_get_link_speed(rndisd_handle_t *rndisd)
 {
     return 480000000;
 }

@@ -36,8 +36,8 @@ DRESULT disk_ioctl (BYTE pdrv, BYTE cmd, void* buff);
 /*---------------------------------------*/
 /* Prototypes for user disk control functions */
 
-struct msch_handle;
-void usb_disk_attach (struct msch_handle* msc, BYTE lun);
+typedef struct msch_handle msch_handle_t;
+void usb_disk_attach (msch_handle_t *msc, BYTE lun);
 void usb_disk_detach (void);
 
 

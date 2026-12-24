@@ -24,6 +24,9 @@
 extern "C" {
 #endif
 
+/* @typedef */
+typedef struct dfud_handle dfud_handle_t;
+
 /* @struct */
 
 /**
@@ -49,12 +52,12 @@ typedef struct dfud_handle
     uint32_t poll_timeout;
 
     /* Callback functions for the DFU device (optional) */
-    void (*jump_dfu_cb)(struct dfud_handle *dfud, uint16_t timeout);
-    void (*clear_error_cb)(struct dfud_handle *dfud);
-    void (*reset_state_cb)(struct dfud_handle *dfud);
-    uint16_t (*read_sector)(struct dfud_handle *dfud, uint16_t sector, uint16_t len);
-    dfu_status_t (*write_sector)(struct dfud_handle *dfud, uint16_t sector, uint16_t len);
-    dfu_status_t (*jump_app_cb)(struct dfud_handle *dfud);
+    void (*jump_dfu_cb)(dfud_handle_t *dfud, uint16_t timeout);
+    void (*clear_error_cb)(dfud_handle_t *dfud);
+    void (*reset_state_cb)(dfud_handle_t *dfud);
+    uint16_t (*read_sector)(dfud_handle_t *dfud, uint16_t sector, uint16_t len);
+    dfu_status_t (*write_sector)(dfud_handle_t *dfud, uint16_t sector, uint16_t len);
+    dfu_status_t (*jump_app_cb)(dfud_handle_t *dfud);
 
     /* Run-time context (ignore) */
     uint8_t state;

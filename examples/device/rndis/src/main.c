@@ -133,24 +133,24 @@ static const void *get_stand_desc_cb(usbd_handle_t *h, uint8_t type, uint8_t ind
     return NULL;
 }
 
-static bool rndis_eth_init(struct rndisd_handle *rndisd)
+static bool rndis_eth_init(rndisd_handle_t *rndisd)
 {
     ethernet_init(board_get_mac_address());
     return true;
 }
 
-static bool rndis_eth_deinit(struct rndisd_handle *rndisd)
+static bool rndis_eth_deinit(rndisd_handle_t *rndisd)
 {
     ethernet_deinit();
     return true;
 }
 
-static bool rndis_eth_is_connected(struct rndisd_handle *rndisd)
+static bool rndis_eth_is_connected(rndisd_handle_t *rndisd)
 {
     return ethernet_is_connected();
 }
 
-static uint32_t rndis_eth_get_link_speed(struct rndisd_handle *rndisd)
+static uint32_t rndis_eth_get_link_speed(rndisd_handle_t *rndisd)
 {
     return ethernet_get_link_speed();
 }
@@ -161,7 +161,7 @@ static void rndis_read_comp_cb(rndisd_handle_t *rndisd, void *buf, size_t len)
     rx_len = len;
 }
 
-static void rndis_write_comp_cb(struct rndisd_handle *rndisd, const void *buf, size_t len)
+static void rndis_write_comp_cb(rndisd_handle_t *rndisd, const void *buf, size_t len)
 {
     tx_flag = false;
     tx_len = 0;

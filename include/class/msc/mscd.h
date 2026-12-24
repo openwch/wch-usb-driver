@@ -24,6 +24,9 @@
 extern "C" {
 #endif
 
+/* @typedef */
+typedef struct mscd_handle mscd_handle_t;
+
 /* @struct */
 
 /**
@@ -56,9 +59,9 @@ typedef struct mscd_handle
     const usb_desc_endpoint_t *out_ep;
 
     /* Callback functions for the MSC device (optional) */
-    void (*bulk_only_reset_cb)(struct mscd_handle *msc);
-    bool (*read_sector)(struct mscd_handle *msc, uint8_t lun, uint32_t sector);
-    bool (*write_sector)(struct mscd_handle *msc, uint8_t lun, uint32_t sector);
+    void (*bulk_only_reset_cb)(mscd_handle_t *msc);
+    bool (*read_sector)(mscd_handle_t *msc, uint8_t lun, uint32_t sector);
+    bool (*write_sector)(mscd_handle_t *msc, uint8_t lun, uint32_t sector);
 
     /* Bulk-only run-time context (ignore) */
     uint8_t bulk_only_stage;

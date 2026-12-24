@@ -127,17 +127,17 @@ static const void *get_stand_desc_cb(usbd_handle_t *h, uint8_t type, uint8_t ind
     return NULL;
 }
 
-static void bulk_only_reset_cb(struct mscd_handle *msc)
+static void bulk_only_reset_cb(mscd_handle_t *msc)
 {
 }
 
-static bool flash_read_sector(struct mscd_handle *msc, uint8_t lun, uint32_t sector)
+static bool flash_read_sector(mscd_handle_t *msc, uint8_t lun, uint32_t sector)
 {
     if (lun > 0) return false;
     return flash_read(sector, flash_buf);
 }
 
-static bool flash_write_sector(struct mscd_handle *msc, uint8_t lun, uint32_t sector)
+static bool flash_write_sector(mscd_handle_t *msc, uint8_t lun, uint32_t sector)
 {
     if (lun > 0) return false;
     bool rst = flash_erase(sector);

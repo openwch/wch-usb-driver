@@ -32,8 +32,8 @@ DRESULT disk_read (BYTE pdrv, BYTE* buff, LBA_t sector, UINT count);
 DRESULT disk_write (BYTE pdrv, const BYTE* buff, LBA_t sector, UINT count);
 DRESULT disk_ioctl (BYTE pdrv, BYTE cmd, void* buff);
 
-struct msch_handle;
-void usb_disk_attach (struct msch_handle* msc, BYTE lun);
+typedef struct msch_handle msch_handle_t;
+void usb_disk_attach (msch_handle_t *msc, BYTE lun);
 void usb_disk_detach (void);
 
 

@@ -136,7 +136,7 @@ static const void *get_stand_desc_cb(usbd_handle_t *h, uint8_t type, uint8_t ind
     return NULL;
 }
 
-static void jump_dfu_cb(struct dfud_handle *dfud, uint16_t timeout)
+static void jump_dfu_cb(dfud_handle_t *dfud, uint16_t timeout)
 {
     is_dfu_mode = true;
     usbd_drv_close(usbd_handle);
@@ -144,13 +144,13 @@ static void jump_dfu_cb(struct dfud_handle *dfud, uint16_t timeout)
     usbd_drv_open(usbd_handle, USB_SPEED_HIGH, false, get_stand_desc_cb);
 }
 
-static uint16_t read_sector_cb(struct dfud_handle *dfud, uint16_t sector, uint16_t len)
+static uint16_t read_sector_cb(dfud_handle_t *dfud, uint16_t sector, uint16_t len)
 {
     if (!flash_read(sector, flash_buf)) return 0;
     return (sector + 1) * FLASH_SECTOR_SIZE > program_length ? program_length % FLASH_SECTOR_SIZE : FLASH_SECTOR_SIZE;
 }
 
-static dfu_status_t write_sector_cb(struct dfud_handle *dfud, uint16_t sector, uint16_t len)
+static dfu_status_t write_sector_cb(dfud_handle_t *dfud, uint16_t sector, uint16_t len)
 {
     if (!flash_erase(sector)) return DFU_STATUS_ERR_ERASE;
     if (!flash_write(sector, flash_buf)) return DFU_STATUS_ERR_WRITE;

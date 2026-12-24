@@ -1,4 +1,5 @@
 {
+    "C_Cpp.default.cStandard": "c11",
     "C_Cpp.default.includePath": [
         "${workspaceFolder}/include",
         "${workspaceFolder}/examples/*/*/src",

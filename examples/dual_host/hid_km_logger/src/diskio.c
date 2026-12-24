@@ -31,9 +31,9 @@ static __attribute__((aligned(4))) BYTE usb_sector_buf[USB_DISK_SECTOR_SIZE];
 /* Attach / Detach the USB MSC drive                                     */
 /*-----------------------------------------------------------------------*/
 
-void usb_disk_attach(struct msch_handle *msc, BYTE lun)
+void usb_disk_attach(msch_handle_t *msc, BYTE lun)
 {
-    usb_msc = (msch_handle_t *)msc;
+    usb_msc = msc;
     usb_lun = lun;
 }
 

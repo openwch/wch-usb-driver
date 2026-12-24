@@ -24,6 +24,9 @@
 extern "C" {
 #endif
 
+/* @typedef */
+typedef struct uacd_handle uacd_handle_t;
+
 /* @struct */
 
 /**
@@ -42,18 +45,18 @@ typedef struct uacd_handle
     __attribute__((aligned(4))) uint8_t temp_buf[64];
 
     /* Callback functions for the UAC device (optional) */
-    void (*set_itf_cb)(struct uacd_handle *uacd, uint8_t itf_num, uint8_t alt_setting);
-    void (*get_itf_cb)(struct uacd_handle *uacd, uint8_t itf_num, uint8_t *alt_setting);
-    void (*set_cur_cb)(struct uacd_handle *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void *buf, size_t len);
-    void (*set_min_cb)(struct uacd_handle *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void *buf, size_t len);
-    void (*set_max_cb)(struct uacd_handle *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void *buf, size_t len);
-    void (*set_res_cb)(struct uacd_handle *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void *buf, size_t len);
-    void (*get_cur_cb)(struct uacd_handle *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void **buf, size_t *len);
-    void (*get_min_cb)(struct uacd_handle *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void **buf, size_t *len);
-    void (*get_max_cb)(struct uacd_handle *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void **buf, size_t *len);
-    void (*get_res_cb)(struct uacd_handle *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void **buf, size_t *len);
-    void (*read_comp_cb)(struct uacd_handle *uacd, usb_endp_t endp, void *buf, size_t len);
-    void (*write_comp_cb)(struct uacd_handle *uacd, usb_endp_t endp, const void *buf, size_t len);
+    void (*set_itf_cb)(uacd_handle_t *uacd, uint8_t itf_num, uint8_t alt_setting);
+    void (*get_itf_cb)(uacd_handle_t *uacd, uint8_t itf_num, uint8_t *alt_setting);
+    void (*set_cur_cb)(uacd_handle_t *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void *buf, size_t len);
+    void (*set_min_cb)(uacd_handle_t *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void *buf, size_t len);
+    void (*set_max_cb)(uacd_handle_t *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void *buf, size_t len);
+    void (*set_res_cb)(uacd_handle_t *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void *buf, size_t len);
+    void (*get_cur_cb)(uacd_handle_t *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void **buf, size_t *len);
+    void (*get_min_cb)(uacd_handle_t *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void **buf, size_t *len);
+    void (*get_max_cb)(uacd_handle_t *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void **buf, size_t *len);
+    void (*get_res_cb)(uacd_handle_t *uacd, uint8_t rcpt, uint8_t id_ep, uint16_t value, void **buf, size_t *len);
+    void (*read_comp_cb)(uacd_handle_t *uacd, usb_endp_t endp, void *buf, size_t len);
+    void (*write_comp_cb)(uacd_handle_t *uacd, usb_endp_t endp, const void *buf, size_t len);
 } uacd_handle_t;
 
 /* @function declarations */

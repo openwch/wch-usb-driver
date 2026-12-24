@@ -50,7 +50,8 @@ include $(FAMILY_DIR)/family.mk
 SRC_DIR += \
 	$(abspath src) \
 	$(ROOT_DIR)/src \
-	$(wildcard $(ROOT_DIR)/src/class/*)
+	$(wildcard $(ROOT_DIR)/src/class/*) \
+	$(wildcard $(ROOT_DIR)/src/vendor/*/*)
 
 # --- Add C Source Files ---
 SRCS += $(foreach dir,$(SRC_DIR),$(wildcard $(dir)/*.c))

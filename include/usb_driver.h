@@ -61,6 +61,12 @@
 #include "class/uvc/uvch.h"
 #include "class/wireless/rndish.h"
 
+/* USB device vendor driver includes */
+#include "vendor/wch/ch372/ch372d.h"
+
+/* USB host vendor driver includes */
+#include "vendor/wch/ch372/ch372h.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
